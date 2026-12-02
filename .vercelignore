@@ -1,0 +1,10 @@
+data/
+audio/
+uji/
+tools/
+.impeccable/
+*.bat
+*.db
+*.db-*
+KODE-AKSES*.txt
+.env*

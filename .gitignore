@@ -1,0 +1,10 @@
+data/
+audio/
+node_modules/
+.env*
+.vercel/
+KODE-AKSES*.txt
+.impeccable/
+*.db
+*.db-*
+*.log
