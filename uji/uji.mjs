@@ -121,11 +121,21 @@ test('naskah listening: pembicara dikenali, bentuk part diperiksa', async () => 
   const n = await api('POST', '/api/staf/naskah/periksa', { part: 'A', naskah: 'Man : Where are the engineering books?\n\nWoman : Second floor.\nMan: Thanks.\nProfessor Hadi: Welcome.' }, s1);
   assert.deepEqual(n.giliran.map(x => x.suara), ['pria', 'wanita', 'pria', 'wanita']); assert.match(n.saran[0], /Listening B/);
 });
-test('buat audio dari naskah (suara Windows)', { skip: process.platform !== 'win32' }, async () => {
-  const ad = await staf('adm1');
+test('audio dari naskah: Piper (bawaan) lewat peramban, Windows bila dipilih', async () => {
+  const ad = await staf('adm1'), sa = await staf('sa1');
   const w = await api('POST', '/api/staf/bank', { bagian: 'L', part: 'A', kolam: 'latihan', judul: 'Short dialogue: library', asal: 'tulisan sendiri', stimulus: 'Man: Can I borrow five books?\nWoman: Yes, for two weeks.', butir: [{ teks: 'What does the woman say?', opsi: ['No', 'Yes, for two weeks', 'Only one', 'Ask later'], kunci: 1, terampil: 'Listening: detail' }] }, ad);
+  assert.equal((await api('POST', '/api/staf/audio/buat', { id: w.id }, ad)).s, 409, 'Piper tidak dibuat di server');
+  const x = await api('POST', '/api/staf/audio/siaran', { id: w.id }, ad); assert.equal(x.s, 200, x.galat);
+  assert.deepEqual(x.urutan.map(y => y.suara), ['pria', 'wanita', 'narator']); assert.match(x.pilih.pria, /^en_US-/); assert.match(x.asal, /^Piper/);
+  const wav = Buffer.alloc(2000); wav.write('RIFF', 0);
+  assert.equal((await api('POST', '/api/staf/audio', { id: w.id, data: wav.toString('base64'), asal: 'suara buatan: ' + x.asal }, ad)).s, 200);
+  assert.match((await api('GET', '/api/staf/bank?id=' + w.id, null, ad)).audioInfo.asal, /suara buatan: Piper/);
+  assert.equal((await api('POST', '/api/staf/integrasi/suara', { mesin: 'piper', pria: 'en_US-bukan-medium', laju: 0.9 }, sa)).s, 400, 'suara di luar daftar berlisensi ditolak');
+  assert.equal((await api('POST', '/api/staf/integrasi/suara', { mesin: 'piper', laju: 0.9 }, ad)).s, 403, 'hanya super admin');
+  if (process.platform !== 'win32') return;
+  assert.equal((await api('POST', '/api/staf/integrasi/suara', { mesin: 'windows', laju: 0.92 }, sa)).s, 200);
   const r = await api('POST', '/api/staf/audio/buat', { id: w.id }, ad); assert.equal(r.s, 200, r.galat); assert.ok(r.ukuran > 20000);
-  const s = await api('GET', '/api/staf/bank?id=' + w.id, null, ad); assert.match(s.audioInfo.asal, /suara buatan/);
+  await api('POST', '/api/staf/integrasi/suara', { mesin: 'piper', laju: 0.92 }, sa);
 });
 test('latihan tidak pernah memakai soal ujian', async () => {
   const t = await mhs('CONTOH02'), x = await api('GET', '/api/latihan', null, t);

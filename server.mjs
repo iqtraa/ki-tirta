@@ -10,7 +10,7 @@ import { rakit, jadwal } from './lib/rakit.mjs';
 import { isiContoh } from './lib/contoh.mjs';
 import { sambung } from './lib/db.mjs';
 import { google } from './lib/google.mjs';
-import { urai, periksaNaskah, buatAudio, mesinTersedia, SUARA_AWAL } from './lib/suara.mjs';
+import { urai, periksaNaskah, buatAudio, mesinTersedia, siaran, SUARA_AWAL, PIPER, GOOGLE_AWAL } from './lib/suara.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const J = s => JSON.parse(s);
@@ -64,7 +64,7 @@ export const TTD_AWAL = {
   direktur: { nama: '(Nama Direktur)', jabatan: 'Direktur Politeknik Industri Petrokimia Banten', nip: '' },
 };
 const KEPALA = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-  'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src 'self' blob:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
+  'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src 'self' blob:; img-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 
 export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam = Date.now, contoh = true, dirAudio = path.join(DIR, 'audio'), env = process.env } = {}) {
   const jauh = env.TURSO_DATABASE_URL;
@@ -103,7 +103,10 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   }
 
   let G = null, galatG = null; try { G = google(env); } catch (e) { galatG = e.message; }
-  const mesin = mesinTersedia(G);
+  // mesin suara dipilih super admin; Piper (di peramban) selalu tersedia dan menjadi bawaan
+  const asli = mesinTersedia(G);
+  const mesinKini = async () => { const m = (await atur('suara')).mesin; return m === 'google' && G ? 'google' : m === 'windows' && asli === 'windows' ? 'windows' : 'piper'; };
+  const tersedia = ['piper', ...(G ? ['google'] : []), ...(process.platform === 'win32' && !env.VERCEL ? ['windows'] : [])];
   let tunggu = p => p.catch(() => {}); // di Vercel diganti waitUntil agar kerja latar selesai sesudah balasan
   if (env.VERCEL) try { const { waitUntil } = await import('@vercel/functions'); tunggu = p => waitUntil(p.catch(e => console.error(e))); } catch {}
 
@@ -126,6 +129,7 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   let namaAkun = null; const nama = async i => { namaAkun ||= new Map((await semua('select id,nama from akun')).map(a => [a.id, a.nama])); return namaAkun.get(i) || (['contoh', 'sistem'].includes(i) ? 'data contoh' : i); };
   const ttd = async () => J((await satu("select v from atur where k='ttd'")).v);
   const atur = async k => { const r = await satu('select v from atur where k=?', k); return r ? J(r.v) : null; };
+  { const sv = await atur('suara'); if (!sv?.mesin) await jalan("update atur set v=? where k='suara'", JSON.stringify(SUARA_AWAL)); }
   const simpanAtur = (k, v) => jalan('insert into atur values(?,?) on conflict(k) do update set v=excluded.v', k, JSON.stringify(v));
   const daftarId = form => JSON.stringify(form.blok.flatMap(b => b.sets.flatMap(s => s.butir.map(q => q.id))));
   const butirDari = async ids => new Map((await semua('select * from butir where id in (select value from json_each(?))', JSON.stringify(ids))).map(x => [x.id, x]));
@@ -387,7 +391,7 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
         sesi: (await semua('select * from sesi order by mulai desc')).map(s => { const p = jum.get(s.id) || { n: 0, s: 0 }; return { ...s, kode: boleh(u, 'sesi.awas') ? s.kode : null, perangkat: J(s.perangkat), cetak: J(s.cetak), jumlah: p.n, selesaiN: p.s, keadaan: t < s.mulai ? 'akan' : t < s.tutup ? 'buka' : 'tutup' }; }),
         peserta: await semua('select nim,nama,prodi' + (boleh(u, 'peserta.kelola') ? ',kode' : '') + ' from peserta order by nim'),
         akun: boleh(u, 'akun') ? akun : akun.filter(a => a.aktif).map(({ id, nama, peran }) => ({ id, nama, peran })),
-        sertifikat: sert, ttd: await ttd(), jamServer: t, mesin, google: !!G, sinkron: sin,
+        sertifikat: sert, ttd: await ttd(), jamServer: t, mesin: await mesinKini(), suara: await atur('suara'), google: !!G, sinkron: sin,
         kegiatan: await Promise.all(kegiatan.map(async a => ({ ...a, aktorNama: await nama(a.aktor) }))) };
     },
     'GET /api/staf/bank': async (u, b, c) => {
@@ -435,7 +439,7 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
     },
     // naskah -> audio dengan mesin suara; disimpan ke set dan diarsipkan ke Drive
     'POST /api/staf/audio/buat': async (u, b) => {
-      hanyaStaf(u, 'bank.tulis'); tuntut(mesin, 409, 'Mesin suara belum diatur.');
+      hanyaStaf(u, 'bank.tulis'); const mesin = await mesinKini(); tuntut(mesin !== 'piper', 409, 'Mesin Piper berjalan di peramban; muat ulang halaman.');
       const s = (await bankLengkap(null, null)).find(x => x.id === String(b.id)); tuntut(['draf', 'revisi'].includes(s?.status) && s.bagian === 'L', 409, 'Audio hanya untuk draf listening.');
       tuntut(s.penulis === u.id || boleh(u, 'bank.telaah'), 403, 'Hanya penulisnya atau super admin yang dapat membuat audio set ini.');
       tuntut(urai(s.stimulus).length, 400, 'Tulis naskah dulu, satu giliran per baris, misalnya "Man: ...".');
@@ -444,9 +448,22 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
       await simpanAudio(s.id, a.data, a.mime, 'suara buatan: ' + a.mesin, u.id);
       return { ok: true, mesin: a.mesin, karakter: a.karakter, ukuran: a.data.length, saran: periksaNaskah(s.part, urai(s.stimulus)) };
     },
-    // dengar dulu tanpa menyimpan
+    // Piper: server menyusun urutan siaran, peramban penulis membuat suaranya lalu mengunggah lewat POST /api/staf/audio
+    'POST /api/staf/audio/siaran': async (u, b) => {
+      hanyaStaf(u, 'bank.tulis'); const sv = await atur('suara');
+      let naskah, soal;
+      if (b.id) {
+        const s = (await bankLengkap(null, null)).find(x => x.id === String(b.id)); tuntut(['draf', 'revisi'].includes(s?.status) && s.bagian === 'L', 409, 'Audio hanya untuk draf listening.');
+        tuntut(s.penulis === u.id || boleh(u, 'bank.telaah'), 403, 'Hanya penulisnya atau super admin yang dapat membuat audio set ini.');
+        naskah = s.stimulus; soal = s.butir.map(q => q.teks);
+      } else { naskah = String(b.naskah || '').slice(0, 3000); soal = (Array.isArray(b.soal) ? b.soal : []).slice(0, 15).map(x => String(x).slice(0, 400)); }
+      const urutan = siaran(naskah, soal); tuntut(urutan.length, 400, 'Tulis naskah dulu, satu giliran per baris, misalnya "Man: ...".');
+      const pilih = sv.mesin === 'piper' ? { pria: sv.pria, wanita: sv.wanita, narator: sv.narator } : { pria: SUARA_AWAL.pria, wanita: SUARA_AWAL.wanita, narator: SUARA_AWAL.narator };
+      return { urutan, pilih, laju: sv.laju || 0.92, asal: `Piper (${[...new Set(Object.values(pilih))].map(x => x.split('-')[1]).join(', ')})` };
+    },
+    // dengar dulu tanpa menyimpan (Google atau Windows)
     'POST /api/staf/audio/coba': async (u, b) => {
-      hanyaStaf(u, 'bank.tulis'); tuntut(mesin, 409, 'Mesin suara belum diatur.');
+      hanyaStaf(u, 'bank.tulis'); const mesin = await mesinKini(); tuntut(mesin !== 'piper', 409, 'Mesin Piper berjalan di peramban; muat ulang halaman.');
       const naskah = String(b.naskah || '').slice(0, 3000), soal = (Array.isArray(b.soal) ? b.soal : []).slice(0, 15).map(x => String(x).slice(0, 400));
       tuntut(urai(naskah).length, 400, 'Tulis naskah dulu, satu giliran per baris, misalnya "Man: ...".');
       let a; try { a = await buatAudio({ naskah, soal, mesin, g: G, suara: await atur('suara') }); } catch (e) { throw new Galat(502, 'Mesin suara gagal: ' + e.message); }
@@ -619,13 +636,13 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
     'GET /api/staf/integrasi': async u => {
       hanyaStaf(u);
       return { google: !!G, galat: galatG, email: G?.email || null, proyek: G?.proyek || null, sheet: G?.sheet ? `https://docs.google.com/spreadsheets/d/${G.sheet}` : null, folder: G?.folder ? `https://drive.google.com/drive/folders/${G.folder}` : null,
-        mesin, suara: await atur('suara'), sinkron: await atur('sinkron'), basis: jauh ? 'Turso' : 'SQLite lokal', vercel: !!env.VERCEL };
+        mesin: await mesinKini(), tersedia, piper: PIPER, suara: await atur('suara'), sinkron: await atur('sinkron'), basis: jauh ? 'Turso' : 'SQLite lokal', vercel: !!env.VERCEL };
     },
     'POST /api/staf/integrasi/uji': async u => {
       hanyaStaf(u, 'akun'); tuntut(G, 409, 'Akun layanan Google belum diatur (GOOGLE_SA_JSON).');
       const hasil = {};
       const uji = async (k, f) => { try { hasil[k] = { ok: true, ket: await f() }; } catch (e) { hasil[k] = { ok: false, ket: e.message }; } };
-      await uji('suara', async () => { const s = await atur('suara'), d = await G.ucap('<speak>Ready.</speak>', s.pria, s.laju); return `${Math.round(d.length / 1024)} KB dari ${s.pria}`; });
+      await uji('suara', async () => { const s = await atur('suara'); if (await mesinKini() !== 'google') return 'Memakai Piper di peramban; Google Text-to-Speech tidak dipakai.'; const d = await G.ucap('<speak>Ready.</speak>', s.pria, s.laju); return `${Math.round(d.length / 1024)} KB dari ${s.pria}`; });
       await uji('sheet', async () => { tuntut(G.sheet, 409, 'GOOGLE_SHEET_ID kosong.'); const j = await G.panggil(`https://sheets.googleapis.com/v4/spreadsheets/${G.sheet}?fields=properties.title`); return j.properties.title; });
       await uji('drive', async () => { tuntut(G.folder, 409, 'GOOGLE_DRIVE_FOLDER kosong.'); const f = await G.infoFolder(); tuntut(f.driveId, 409, `Folder "${f.name}" bukan di Shared Drive; akun layanan tidak dapat menyimpan berkas di My Drive.`); return f.name; });
       return hasil;
@@ -633,9 +650,12 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
     'POST /api/staf/integrasi/sinkron': async u => { hanyaStaf(u, 'peserta.kelola'); return sinkron('manual oleh ' + u.id); },
     'POST /api/staf/integrasi/suara': async (u, b) => {
       hanyaStaf(u, 'akun');
-      const v = s => /^[a-z]{2}-[A-Z]{2}-[\w-]{2,40}$/.test(String(s || '')) ? String(s) : null, laju = Number(b.laju);
-      tuntut(v(b.pria) && v(b.wanita) && v(b.narator) && laju >= .6 && laju <= 1.2, 400, 'Nama suara Google (mis. en-US-Neural2-D) dan laju 0,6–1,2 wajib.');
-      const x = { pria: v(b.pria), wanita: v(b.wanita), narator: v(b.narator), laju };
+      const m = String(b.mesin || 'piper'), laju = Number(b.laju); tuntut(tersedia.includes(m), 400, 'Mesin suara tidak tersedia.');
+      const semuaPiper = [...PIPER.pria, ...PIPER.wanita];
+      const v = m === 'piper' ? (x => semuaPiper.includes(String(x)) ? String(x) : null) : (x => /^[a-z]{2}-[A-Z]{2}-[\w-]{2,40}$/.test(String(x || '')) ? String(x) : null);
+      const d = m === 'piper' ? SUARA_AWAL : GOOGLE_AWAL, pria = b.pria ? v(b.pria) : d.pria, wanita = b.wanita ? v(b.wanita) : d.wanita, narator = b.narator ? v(b.narator) : d.narator;
+      tuntut(pria && wanita && narator && laju >= .6 && laju <= 1.2, 400, 'Pilihan suara atau laju (0,6–1,2) tidak sah.');
+      const x = { mesin: m, pria, wanita, narator, laju };
       await tulis([['update atur set v=? where k=?', JSON.stringify(x), 'suara']], u.id, 'suara-ubah', x); return { ok: true };
     },
   };

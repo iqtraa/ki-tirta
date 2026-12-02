@@ -108,7 +108,7 @@ async function hBank(w, arg) {
       ${s.riwayat.length ? `<details class="riwayat-lipat"><summary>Riwayat (${s.riwayat.length})</summary><ul class="umpan-giat">${s.riwayat.map(a => `<li>${avatar(a.aktorNama, 'kecil')}<span class="min"><b>${e(a.aktorNama)}</b> ${e((AKSI[a.aksi] || a.aksi).toLowerCase())}${a.data.catatan ? `: “${e(a.data.catatan)}”` : ''}</span><small class="m">${tgl(a.jam)}</small></li>`).join('')}</ul></details>` : ''}`;
     if ($('#au')) { const f = await fetch('/api/audio/' + encodeURIComponent(s.id), { headers: { authorization: 'Bearer ' + S.diri.token } }); if (f.ok) $('#au').src = URL.createObjectURL(await f.blob()); }
     if ($('#ubah')) $('#ubah').onclick = () => editor(s);
-    if ($('#bau')) $('#bau').onclick = coba(async () => { const b = $('#bau'); b.disabled = true; b.innerHTML = '<span class="pemuat kecil"></span>Membuat audio…'; try { const x = await post('/api/staf/audio/buat', { id: s.id }); kabar(`Audio dibuat: ${Math.round(x.ukuran / 1024)} KB, ${x.mesin}.`); (x.saran || []).forEach(y => kabar(y, 'x')); muat(); } finally { b.disabled = false; } });
+    if ($('#bau')) $('#bau').onclick = coba(async () => { const b = $('#bau'), tulis = t => { b.innerHTML = `<span class="pemuat kecil"></span>${t}`; }; b.disabled = true; tulis('Membuat audio…'); try { kabar(`Audio dibuat: ${await buatAudioSet(s.id, m => tulis(teksSuara(m)))}.`); muat(); } finally { b.disabled = false; b.innerHTML = ik('dengar') + 'Buat ulang audio dari naskah'; } });
     if ($('#fau')) $('#fau').onchange = coba(async () => { const f = $('#fau').files[0]; if (!f) return; const asal = await tanya('Asal audio', [['asal', 'Dari mana audio ini?', 'pilih', [['rekaman tim Unit Bahasa', 'Rekaman tim Unit Bahasa'], ['suara sintetis', 'Suara sintetis dari aplikasi lain'], ['sumber lain berizin', 'Sumber lain berizin']]]], { tombol: 'Unggah' }); if (!asal) return; const u = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }); await post('/api/staf/audio', { id: s.id, data: u.split(',')[1], asal: asal.asal }); kabar('Audio tersimpan.'); muat(); });
   });
   if (!ui.bank.pilih || !b.some(x => x.id === ui.bank.pilih)) ui.bank.pilih = (b.find(x => x.status === 'revisi' && x.penulis === D.saya.id) || b.find(x => x.status === 'draf') || b[0])?.id || null;
@@ -119,6 +119,35 @@ async function hBank(w, arg) {
   $$('[data-st]').forEach(x => x.onclick = () => { ui.bank.st = x.dataset.st; $$('[data-st]').forEach(y => y.classList.toggle('aktif', y === x)); gambarDaftar(); });
   if ($('#tulis')) $('#tulis').onclick = () => editor();
 }
+
+// ================= SUARA PIPER: dibuat di peramban staf (gratis, tanpa Google). Satu tugas berjalan pada satu waktu.
+let pekerjaSuara = null, antreSuara = Promise.resolve();
+function piper(pesan, kabarkan) {
+  const jalan = () => new Promise((ok, no) => {
+    pekerjaSuara ||= new Worker('/piper-kerja.js', { type: 'module' });
+    pekerjaSuara.onmessage = ({ data: m }) => { if (m.jenis === 'kabar') return kabarkan?.(m); if (m.jenis === 'galat') no(new Error(m.pesan)); else ok(m); };
+    pekerjaSuara.onerror = () => { pekerjaSuara = null; no(new Error('Pembuat suara gagal dimuat. Pakai Chrome atau Edge versi terbaru.')); };
+    pekerjaSuara.postMessage(pesan);
+  });
+  const p = antreSuara.then(jalan, jalan); antreSuara = p.catch(() => {}); return p;
+}
+const teksSuara = m => m.tahap === 'unduh' ? `Mengunduh suara ${Math.round(m.n / 1e6)}/${Math.round(m.total / 1e6)} MB` : m.tahap === 'muat' ? 'Menyiapkan suara…' : m.tahap === 'ucap' ? `Membuat suara ${m.n}/${m.total}` : 'Menyimpan audio…';
+const keBase64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+async function audioPiper(badan, kabarkan) {
+  const x = await post('/api/staf/audio/siaran', badan);
+  const r = await piper({ jenis: 'buat', urutan: x.urutan, pilih: x.pilih, laju: x.laju }, kabarkan);
+  return { asal: x.asal, mp3: new Blob([r.mp3], { type: 'audio/mpeg' }), detik: r.detik };
+}
+// audio untuk set yang sudah tersimpan; mengembalikan ringkasan untuk kabar
+async function buatAudioSet(id, kabarkan) {
+  if (D.mesin !== 'piper') { const x = await post('/api/staf/audio/buat', { id }); return `${Math.round(x.ukuran / 1024)} KB, ${x.mesin}`; }
+  const a = await audioPiper({ id }, kabarkan); kabarkan?.({ tahap: 'simpan' });
+  await post('/api/staf/audio', { id, data: await keBase64(a.mp3), asal: 'suara buatan: ' + a.asal });
+  return `${Math.round(a.mp3.size / 1024)} KB, ${Math.round(a.detik)} detik, ${a.asal}`;
+}
+const contohSuara = async (naskah, soal, kabarkan) => D.mesin !== 'piper' ? ambilBiner('/api/staf/audio/coba', { naskah, soal }) : (await audioPiper({ naskah, soal }, kabarkan)).mp3;
+const namaMesin = m => m === 'google' ? 'Google Text-to-Speech' : m === 'windows' ? 'Suara Windows (lokal)' : 'Piper, gratis, dibuat di peramban ini';
+const namaSuara = id => { const [, n, q] = String(id).split('-'); return (n || id).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) + (q === 'low' ? ' (ringan)' : ''); };
 
 // Penyunting set: kiri isian bertab per soal, kanan pratinjau seperti yang dilihat peserta
 function editor(s) {
@@ -139,15 +168,15 @@ function editor(s) {
         <label class="ruas"><span>Judul</span><input class="in" data-s="judul" value="${e(set.judul)}" placeholder="mis. Short dialogue: laboratorium"></label>
         <label class="ruas"><span>Asal soal</span><input class="in" data-s="asal" value="${e(set.asal)}" placeholder="tulisan sendiri / adaptasi dari ..." list="asal"><datalist id="asal"><option value="tulisan sendiri"><option value="adaptasi tim Unit Bahasa"><option value="impor dari bank tim"></datalist></label></div>
         <label class="ruas"><span>${set.part.startsWith('L') ? 'Naskah audio (disimpan untuk penelaah dan pembahasan; tidak tampil saat ujian)' : set.part === 'R/R' ? 'Bacaan' : 'Bacaan (kosongkan untuk Structure)'}</span><textarea class="in tinggi" data-s="stimulus" placeholder="${set.part.startsWith('L') ? 'Man: Excuse me, where are the engineering books?\nWoman: They are on the second floor.' : ''}">${e(set.stimulus)}</textarea></label>
-        ${set.part.startsWith('L') ? `<div class="studio"><div class="studio-kepala"><b>${ik('dengar')}Studio suara</b><small class="m">${D.mesin === 'google' ? 'Google Text-to-Speech' : D.mesin === 'windows' ? 'Suara Windows (lokal)' : 'Mesin suara belum diatur'}</small></div>
+        ${set.part.startsWith('L') ? `<div class="studio"><div class="studio-kepala"><b>${ik('dengar')}Studio suara</b><small class="m">${namaMesin(D.mesin)}</small></div>
           <ol class="giliran" id="gl"></ol><div id="sr"></div>
           <div class="baris"><button type="button" class="btn kedua kecil" id="dgr" ${D.mesin ? '' : 'disabled'}>${ik('putar')}Dengarkan contoh</button>
           <label class="cek-kecil"><input type="checkbox" id="otoA" ${!D.mesin ? 'disabled' : set.oto ? 'checked' : ''}> Buat audio otomatis saat disimpan</label></div>
-          <p class="m kecil">Tulis satu giliran per baris: <code>Man: ...</code>, <code>Woman: ...</code>, atau <code>Narrator: ...</code>. Pertanyaan tiap soal dibacakan narator di akhir, seperti ITP.</p></div>` : ''}
+          <p class="m kecil">Tulis satu giliran per baris: <code>Man: ...</code>, <code>Woman: ...</code>, atau <code>Narrator: ...</code>. Pertanyaan tiap soal dibacakan narator di akhir, seperti ITP.${D.mesin === 'piper' ? ' Pertama kali di peramban ini, model suara diunduh sekali (±190 MB) lalu tersimpan.' : ''}</p></div>` : ''}
         <button class="btn kedua" id="kesoal">Lanjut ke soal ${ik('panah')}</button>`;
       if ($('#otoA', p)) $('#otoA', p).onchange = ev => { set.oto = ev.target.checked; };
       $$('[data-s]', p).forEach(i => i.oninput = () => { set[i.dataset.s] = i.value; if (i.dataset.s === 'part') panel(); else { pv(); if (i.dataset.s === 'stimulus') periksaN(); } });
-      if ($('#gl', p)) { periksaN(); $('#dgr', p).onclick = coba(async () => { const b = $('#dgr', p); b.disabled = true; b.innerHTML = '<span class="pemuat kecil"></span>Menyusun suara…'; try { putarContoh(await ambilBiner('/api/staf/audio/coba', { naskah: set.stimulus, soal: soal.map(q => q.teks).filter(Boolean) })); } finally { b.disabled = false; b.innerHTML = ik('putar') + 'Dengarkan contoh'; } }); }
+      if ($('#gl', p)) { periksaN(); $('#dgr', p).onclick = coba(async () => { const b = $('#dgr', p), tulis = t => { b.innerHTML = `<span class="pemuat kecil"></span>${t}`; }; b.disabled = true; tulis('Menyusun suara…'); try { putarContoh(await contohSuara(set.stimulus, soal.map(q => q.teks).filter(Boolean), m => tulis(teksSuara(m)))); } finally { b.disabled = false; b.innerHTML = ik('putar') + 'Dengarkan contoh'; } }); }
       $$('[data-kol]', p).forEach(b => b.onclick = () => { set.kolam = b.dataset.kol; $$('[data-kol]', p).forEach(y => y.classList.toggle('aktif', y === b)); });
       $('#kesoal', p).onclick = () => { aktif = 0; panel(); };
     } else {
@@ -188,8 +217,8 @@ function editor(s) {
     const [bagian, part] = set.part.split('/');
     const r = await post('/api/staf/bank', { id: s?.id, bagian, part, kolam: set.kolam, judul: set.judul, asal: set.asal || (s ? 'revisi' : ''), stimulus: set.stimulus, butir: soal.map(q => ({ ...q, opsi: q.opsi.map(x => x.trim()) })) });
     if (bagian === 'L' && set.oto && D.mesin && set.stimulus.trim()) {
-      $('#pys', d).innerHTML = '<span class="pemuat kecil"></span>Membuat audio…';
-      try { const x = await post('/api/staf/audio/buat', { id: r.id }); kabar(`Draf dan audio tersimpan (${Math.round(x.ukuran / 1024)} KB, ${x.mesin}).`); }
+      const tulis = t => { $('#pys', d).innerHTML = `<span class="pemuat kecil"></span>${t}`; }; tulis('Membuat audio…');
+      try { kabar(`Draf dan audio tersimpan (${await buatAudioSet(r.id, m => tulis(teksSuara(m)))}).`); }
       catch (z) { kabar('Draf tersimpan, tetapi audio gagal dibuat: ' + z.message, 'x'); }
     } else kabar(s ? 'Perubahan tersimpan sebagai draf.' : 'Draf tersimpan dan masuk antrean telaah.');
     (r.saran || []).forEach(x => kabar(x, 'x'));
@@ -438,43 +467,52 @@ async function hAudit(w) {
 
 // ================= AKUN & PEMBAGIAN KERJA
 // ================= GOOGLE & SUARA
-const SUARA_PILIH = { pria: ['en-US-Neural2-D', 'en-US-Neural2-J', 'en-US-Neural2-I', 'en-US-Neural2-A'], wanita: ['en-US-Neural2-F', 'en-US-Neural2-C', 'en-US-Neural2-E', 'en-US-Neural2-G', 'en-US-Neural2-H'] };
+const SUARA_GOOGLE = { pria: ['en-US-Neural2-D', 'en-US-Neural2-J', 'en-US-Neural2-I', 'en-US-Neural2-A'], wanita: ['en-US-Neural2-F', 'en-US-Neural2-C', 'en-US-Neural2-E', 'en-US-Neural2-G', 'en-US-Neural2-H'] };
+const CONTOH_DENGAR = { naskah: 'Man: Excuse me, are the engineering books on this floor?\nWoman: No, they are on the second floor, next to the reading room.', soal: ['Where are the engineering books?'] };
 async function hIntegrasi(w) {
   const x = await get('/api/staf/integrasi'), s = x.suara || {}, sin = x.sinkron;
+  let mesin = x.mesin;
   const status = (ok, t, ket) => `<div class="status-int ${ok ? 'ok' : ''}"><span class="titik-st"></span><div><b>${t}</b><small class="m">${ket}</small></div></div>`;
-  const opsi = (daftar, v) => [...new Set([v, ...daftar])].filter(Boolean).map(n => `<option ${n === v ? 'selected' : ''}>${e(n)}</option>`).join('');
-  w.innerHTML = `<div class="kepala-hal naik"><div><p class="eyebrow">${ik('ombak')}Google & suara</p><h1 class="h1">Integrasi layanan</h1><p class="m">Ujian berjalan di server dan basis data ${e(x.basis)}. Google Sheets menerima salinan untuk manajemen, Drive menyimpan arsip audio, dan Text-to-Speech membuat audio Listening dari naskah.</p></div>
+  const daftar = m => m === 'piper' ? x.piper : m === 'google' ? SUARA_GOOGLE : { pria: ['Microsoft David'], wanita: ['Microsoft Zira'] };
+  const nama = (m, id) => m === 'piper' ? namaSuara(id) : id;
+  const opsi = (m, ids, v) => [...new Set([v, ...ids])].filter(x => x && ids.includes(x)).map(n => `<option value="${e(n)}" ${n === v ? 'selected' : ''}>${e(nama(m, n))}</option>`).join('');
+  const isiSuara = m => {
+    const L = daftar(m), sama = m === s.mesin, ambil = (k, d) => sama && s[k] ? s[k] : d;
+    if (m === 'windows') return '<p class="m">Suara Windows (David dan Zira) hanya ada saat server berjalan di komputer Windows ini.</p>';
+    return `<div class="kisi2"><label class="ruas"><span>Pria (Man)</span><select class="in" name="pria">${opsi(m, L.pria, ambil('pria', L.pria[0]))}</select></label>
+      <label class="ruas"><span>Wanita (Woman)</span><select class="in" name="wanita">${opsi(m, L.wanita, ambil('wanita', L.wanita[0]))}</select></label>
+      <label class="ruas"><span>Narator (pertanyaan)</span><select class="in" name="narator">${opsi(m, L.pria.concat(L.wanita), ambil('narator', m === 'piper' ? 'en_US-norman-medium' : L.pria[1]))}</select></label>
+      <label class="ruas"><span>Laju bicara <b id="lj">${s.laju || 0.92}</b></span><input type="range" name="laju" min="0.7" max="1.1" step="0.02" value="${s.laju || 0.92}"></label></div>
+      ${m === 'piper' ? '<p class="m kecil">Semua suara Piper ini berlisensi domain publik atau CC0. Model diunduh sekali per peramban (±63 MB per suara) dari Hugging Face, lalu tersimpan.</p>' : '<p class="m kecil">Google Text-to-Speech memerlukan tagihan Google Cloud aktif.</p>'}`;
+  };
+  w.innerHTML = `<div class="kepala-hal naik"><div><p class="eyebrow">${ik('ombak')}Google & suara</p><h1 class="h1">Integrasi layanan</h1><p class="m">Ujian berjalan di server dan basis data ${e(x.basis)}. Google Sheets menerima salinan untuk manajemen. Audio Listening dibuat dari naskah dengan mesin suara pilihan di bawah.</p></div>
     ${x.google ? `<div class="baris"><button class="btn kedua" id="uji">${ik('audit')}Uji koneksi</button>${x.sheet ? `<button class="btn utama" id="sin">${ik('putar')}Sinkronkan sekarang</button>` : ''}</div>` : ''}</div>
   <div class="int-tata">
     <section class="kartu naik" style="--i:1"><div class="kartu-kepala"><h2 class="h3">${ik('audit')}Keadaan</h2></div>
       <div class="status-daftar">
         ${status(true, 'Basis data: ' + e(x.basis), x.basis === 'Turso' ? 'Data ujian tersimpan di Turso (libSQL).' : 'Berkas SQLite di komputer ini.')}
-        ${status(!!x.mesin, 'Mesin suara: ' + (x.mesin === 'google' ? 'Google Text-to-Speech' : x.mesin === 'windows' ? 'Suara Windows' : 'belum ada'), x.mesin === 'google' ? 'Suara neural, perlu tagihan Google Cloud aktif (kuota gratis bulanan).' : x.mesin === 'windows' ? 'Hanya tersedia saat server berjalan di Windows.' : 'Isi GOOGLE_SA_JSON di Vercel.')}
+        ${status(true, 'Mesin suara: ' + namaMesin(x.mesin), x.mesin === 'piper' ? 'Gratis, tanpa Google. Suara dibuat di peramban staf lalu diunggah.' : x.mesin === 'google' ? 'Suara neural, perlu tagihan Google Cloud aktif.' : 'Hanya saat server berjalan di Windows.')}
         ${status(x.google, 'Akun layanan Google', x.google ? e(x.email) : x.galat ? e(x.galat) : 'Belum diatur.')}
         ${status(!!x.sheet, 'Google Sheets', x.sheet ? `<a class="tautan" href="${e(x.sheet)}" target="_blank" rel="noopener">Buka spreadsheet</a> · ${sin ? (sin.ok ? 'sinkron ' + lalu(sin.jam) : `<span class="bata">gagal: ${e(sin.galat)}</span>`) : 'belum pernah sinkron'}` : 'Isi GOOGLE_SHEET_ID.')}
-        ${status(!!x.folder, 'Google Drive (arsip audio)', x.folder ? `<a class="tautan" href="${e(x.folder)}" target="_blank" rel="noopener">Buka folder</a> · harus berada di Shared Drive` : 'Isi GOOGLE_DRIVE_FOLDER.')}
+        ${status(!!x.folder, 'Google Drive (arsip audio, opsional)', x.folder ? `<a class="tautan" href="${e(x.folder)}" target="_blank" rel="noopener">Buka folder</a> · harus berada di Shared Drive` : 'Tidak dipakai. Audio tetap tersimpan di basis data.')}
       </div><div id="hu"></div></section>
     <section class="kartu naik" style="--i:2"><div class="kartu-kepala"><h2 class="h3">${ik('dengar')}Suara Listening</h2></div>
-      ${x.mesin === 'google' ? `<form id="fs" class="tumpuk">
-        <div class="kisi2"><label class="ruas"><span>Pria (Man)</span><select class="in" name="pria">${opsi(SUARA_PILIH.pria, s.pria)}</select></label>
-        <label class="ruas"><span>Wanita (Woman)</span><select class="in" name="wanita">${opsi(SUARA_PILIH.wanita, s.wanita)}</select></label>
-        <label class="ruas"><span>Narator (pertanyaan)</span><select class="in" name="narator">${opsi(SUARA_PILIH.pria.concat(SUARA_PILIH.wanita), s.narator)}</select></label>
-        <label class="ruas"><span>Laju bicara <b id="lj">${s.laju}</b></span><input type="range" name="laju" min="0.7" max="1.1" step="0.02" value="${s.laju}"></label></div>
-        <div class="baris"><button type="button" class="btn kedua" id="dg">${ik('putar')}Dengarkan</button><button class="btn utama">${ik('centang')}Simpan suara</button></div>
-        <p class="m kecil">Berlaku untuk audio yang dibuat sesudah disimpan. Audio yang sudah ditelaah tidak berubah.</p></form>`
-      : `<p class="m">${x.mesin === 'windows' ? 'Saat ini memakai suara Windows (David dan Zira). Pilihan suara Google muncul setelah akun layanan diatur.' : 'Mesin suara belum tersedia.'}</p>`}
+      <form id="fs" class="tumpuk">
+        ${x.tersedia.length > 1 ? `<div class="ruas"><span>Mesin</span><span class="segmen kecil penuh" id="pm">${x.tersedia.map(m => `<button type="button" data-m="${m}" class="${m === mesin ? 'aktif' : ''}">${m === 'piper' ? 'Piper (gratis)' : m === 'google' ? 'Google TTS' : 'Windows'}</button>`).join('')}</span></div>` : ''}
+        <div id="ps">${isiSuara(mesin)}</div>
+        <div class="baris"><button type="button" class="btn kedua" id="dg">${ik('putar')}Dengarkan</button>${mesin === 'piper' ? `<button type="button" class="btn kedua" id="sp">${ik('unduh')}Siapkan di peramban ini</button>` : ''}<button class="btn utama">${ik('centang')}Simpan suara</button></div>
+        <p class="m kecil" id="pk">Berlaku untuk audio yang dibuat sesudah disimpan. Audio yang sudah ditelaah tidak berubah.</p></form>
       <div class="sorotan">${ik('info')}<span>Penulis cukup menulis <code>Man: ...</code> dan <code>Woman: ...</code> per baris. Audio dibuat saat draf disimpan, lalu masuk telaah bersama soalnya.</span></div></section>
-    ${x.google && x.sheet ? '' : `<section class="kartu naik int-panduan" style="--i:3"><div class="kartu-kepala"><h2 class="h3">${ik('bendera')}Langkah menghubungkan Google</h2></div>
-      <ol class="prosedur">${['Google Cloud Console: buat proyek, aktifkan tagihan, lalu aktifkan Cloud Text-to-Speech API, Google Sheets API, dan Google Drive API.', 'Buat akun layanan, unduh kunci JSON-nya. Simpan di tempat aman; jangan dibagikan.', 'Buat spreadsheet kosong dan Shared Drive berisi folder "Audio Ki-Tirta". Bagikan keduanya ke email akun layanan sebagai Editor (folder: Content manager).', 'Di Vercel, isi variabel lingkungan GOOGLE_SA_JSON (isi berkas JSON), GOOGLE_SHEET_ID, dan GOOGLE_DRIVE_FOLDER (ID dari alamat folder).', 'Deploy ulang, buka halaman ini, lalu tekan Uji koneksi.'].map(t => `<li>${t}</li>`).join('')}</ol></section>`}
   </div>`;
-  if ($('#uji')) $('#uji').onclick = coba(async () => { const b = $('#uji'); b.disabled = true; try { const r = await post('/api/staf/integrasi/uji'); $('#hu').innerHTML = `<ul class="uji-hasil">${Object.entries({ suara: 'Text-to-Speech', sheet: 'Sheets', drive: 'Drive' }).map(([k, t]) => `<li class="${r[k].ok ? 'ok' : 'x'}">${ik(r[k].ok ? 'centang' : 'awas')}<b>${t}</b><small>${e(r[k].ket)}</small></li>`).join('')}</ul>`; } finally { b.disabled = false; } });
+  if ($('#uji')) $('#uji').onclick = coba(async () => { const b = $('#uji'); b.disabled = true; try { const r = await post('/api/staf/integrasi/uji'); $('#hu').innerHTML = `<ul class="uji-hasil">${Object.entries({ suara: 'Suara', sheet: 'Sheets', drive: 'Drive' }).map(([k, t]) => `<li class="${r[k].ok ? 'ok' : 'x'}">${ik(r[k].ok ? 'centang' : 'awas')}<b>${t}</b><small>${e(r[k].ket)}</small></li>`).join('')}</ul>`; } finally { b.disabled = false; } });
   if ($('#sin')) $('#sin').onclick = coba(async () => { const b = $('#sin'); b.disabled = true; b.innerHTML = '<span class="pemuat kecil"></span>Menyalin…'; try { const r = await post('/api/staf/integrasi/sinkron'); kabar(`${r.tab} tab diperbarui di Google Sheets.`); hIntegrasi(w); } finally { b.disabled = false; } });
-  const f = $('#fs');
-  if (f) {
-    f.laju.oninput = () => { $('#lj').textContent = f.laju.value; };
-    f.onsubmit = coba(async ev => { ev.preventDefault(); const d = isian(f); await post('/api/staf/integrasi/suara', { ...d, laju: +d.laju }); kabar('Pilihan suara tersimpan.'); });
-    $('#dg').onclick = coba(async () => { const d = isian(f); await post('/api/staf/integrasi/suara', { ...d, laju: +d.laju }); const b = await ambilBiner('/api/staf/audio/coba', { naskah: 'Man: Excuse me, are the engineering books on this floor?\nWoman: No, they are on the second floor, next to the reading room.', soal: ['Where are the engineering books?'] }); new Audio(URL.createObjectURL(b)).play(); });
-  }
+  const f = $('#fs'), ikat = () => { if (f.laju) f.laju.oninput = () => { $('#lj').textContent = f.laju.value; }; };
+  ikat();
+  $$('[data-m]', f).forEach(b => b.onclick = () => { mesin = b.dataset.m; $$('[data-m]', f).forEach(y => y.classList.toggle('aktif', y === b)); $('#ps').innerHTML = isiSuara(mesin); ikat(); if ($('#sp')) $('#sp').hidden = mesin !== 'piper'; });
+  const simpanSuara = async () => { const d = isian(f); await post('/api/staf/integrasi/suara', { mesin, pria: d.pria, wanita: d.wanita, narator: d.narator, laju: +(d.laju || 0.92) }); D.mesin = mesin; };
+  f.onsubmit = coba(async ev => { ev.preventDefault(); await simpanSuara(); kabar('Pilihan suara tersimpan.'); });
+  $('#dg').onclick = coba(async () => { const b = $('#dg'), tulis = t => { b.innerHTML = `<span class="pemuat kecil"></span>${t}`; }; b.disabled = true; tulis('Menyusun…'); try { await simpanSuara(); new Audio(URL.createObjectURL(await contohSuara(CONTOH_DENGAR.naskah, CONTOH_DENGAR.soal, m => tulis(teksSuara(m))))).play(); } finally { b.disabled = false; b.innerHTML = ik('putar') + 'Dengarkan'; } });
+  if ($('#sp')) $('#sp').onclick = coba(async () => { const b = $('#sp'), d = isian(f), tulis = t => { b.innerHTML = `<span class="pemuat kecil"></span>${t}`; }; b.disabled = true; tulis('Menyiapkan…'); try { await piper({ jenis: 'siapkan', ids: [...new Set([d.pria, d.wanita, d.narator])] }, m => tulis(teksSuara(m))); kabar('Suara siap di peramban ini. Pembuatan audio berikutnya tidak perlu mengunduh lagi.'); } finally { b.disabled = false; b.innerHTML = ik('unduh') + 'Siapkan di peramban ini'; } });
 }
 
 async function hAkun(w) {
