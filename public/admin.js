@@ -500,7 +500,7 @@ async function hIntegrasi(w) {
       <form id="fs" class="tumpuk">
         ${x.tersedia.length > 1 ? `<div class="ruas"><span>Mesin</span><span class="segmen kecil penuh" id="pm">${x.tersedia.map(m => `<button type="button" data-m="${m}" class="${m === mesin ? 'aktif' : ''}">${m === 'piper' ? 'Piper (gratis)' : m === 'google' ? 'Google TTS' : 'Windows'}</button>`).join('')}</span></div>` : ''}
         <div id="ps">${isiSuara(mesin)}</div>
-        <div class="baris"><button type="button" class="btn kedua" id="dg">${ik('putar')}Dengarkan</button>${mesin === 'piper' ? `<button type="button" class="btn kedua" id="sp">${ik('unduh')}Siapkan di peramban ini</button>` : ''}<button class="btn utama">${ik('centang')}Simpan suara</button></div>
+        <div class="baris"><button type="button" class="btn kedua" id="dg">${ik('putar')}Dengarkan</button><button type="button" class="btn kedua" id="sp" ${mesin === 'piper' ? '' : 'hidden'}>${ik('unduh')}Siapkan di peramban ini</button><button class="btn utama">${ik('centang')}Simpan suara</button></div>
         <p class="m kecil" id="pk">Berlaku untuk audio yang dibuat sesudah disimpan. Audio yang sudah ditelaah tidak berubah.</p></form>
       <div class="sorotan">${ik('info')}<span>Penulis cukup menulis <code>Man: ...</code> dan <code>Woman: ...</code> per baris. Audio dibuat saat draf disimpan, lalu masuk telaah bersama soalnya.</span></div></section>
   </div>`;
