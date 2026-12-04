@@ -31,7 +31,7 @@ pengusul sertifikat ≠ penerbit. Minimal dua super admin aktif harus tersisa.
 
 ## Online: Vercel + Turso + Google
 Ujian berjalan di fungsi Vercel (`api/index.mjs`) dengan basis data Turso. Google hanya pendukung: Text-to-Speech
-membuat audio Listening, Sheets menerima salinan (Bank Soal, Peserta, Hasil, Rekap Prodi, Sertifikat), Drive menyimpan arsip audio.
+membuat audio Listening, Sheets menerima salinan (Bank Soal tanpa isi soal dan kunci, Peserta, Hasil, Rekap Prodi, Sertifikat) dan tab "Impor Peserta" diisi pengelola lalu diambil dengan tombol Ambil dari Sheets, Drive menyimpan arsip audio.
 Bila Google mati, ujian tetap berjalan.
 
 | Variabel di Vercel | Isi |

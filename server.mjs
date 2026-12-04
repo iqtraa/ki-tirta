@@ -59,6 +59,9 @@ create table if not exists berkas(id text primary key, mime text, data blob, uku
 create table if not exists coba(k text primary key, n int, t int);
 create trigger if not exists audit_rantai before insert on audit when new.lalu is not coalesce((select cap from audit order by no desc limit 1), '') begin select raise(abort, 'audit-lomba'); end;`;
 
+// Tab yang diisi pengelola untuk mendaftarkan mahasiswa. Aplikasi hanya membacanya, tidak pernah menimpanya.
+// Tab "Peserta" tetap salinan daftar resmi dari aplikasi dan ditulis ulang setiap sinkron.
+const TAB_IMPOR = 'Impor Peserta', JUDUL_IMPOR = ['NIM', 'Nama', 'Prodi'];
 export const TTD_AWAL = {
   ketua: { nama: '(Nama Ketua Unit Bahasa)', jabatan: 'Ketua Unit Bahasa', nip: '' },
   direktur: { nama: '(Nama Direktur)', jabatan: 'Direktur Politeknik Industri Petrokimia Banten', nip: '' },
@@ -234,9 +237,11 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   async function isiSheet() {
     const nm = new Map((await semua('select id,nama from akun')).map(a => [a.id, a.nama]));
     const bank = await semua('select k.*, d.drive from bank k left join berkas d on d.id=k.audio order by k.bagian,k.part,k.judul');
-    const per = new Map(); for (const b of await semua('select * from butir order by bank,no')) { if (!per.has(b.bank)) per.set(b.bank, []); per.get(b.bank).push(b); }
-    const bk = [['Set', 'Bagian', 'Part', 'Kolam', 'Status', 'Judul', 'Naskah / bacaan', 'No', 'Soal', 'A', 'B', 'C', 'D', 'Kunci', 'Keterampilan', 'Jenjang', 'Pembahasan', 'Penulis', 'Penelaah', 'Audio (Drive)']];
-    for (const s of bank) (per.get(s.id) || []).forEach((q, i) => { const o = J(q.opsi); bk.push([s.id, s.bagian, s.part, s.kolam, s.status, s.judul, i ? '' : s.stimulus || '', q.no, q.teks, ...o, 'ABCD'[q.kunci], q.terampil, q.jenjang, q.bahas || '', nm.get(s.penulis) || s.penulis, nm.get(s.penelaah) || s.penelaah || '', i ? '' : s.drive || '']); });
+    const per = new Map(); for (const b of await semua('select bank from butir')) { if (!per.has(b.bank)) per.set(b.bank, []); per.get(b.bank).push(b); }
+    // Salinan Sheets sengaja TANPA teks soal, opsi, kunci, dan pembahasan: spreadsheet bisa dibuka lebih banyak orang
+    // daripada aplikasi, jadi isi ujian hanya tinggal di basis data. Yang disalin cukup untuk memantau kelengkapan bank.
+    const bk = [['Set', 'Bagian', 'Part', 'Kolam', 'Status', 'Judul', 'Jumlah butir', 'Penulis', 'Penelaah', 'Audio (Drive)']];
+    for (const s of bank) bk.push([s.id, s.bagian, s.part, s.kolam, s.status, s.judul, (per.get(s.id) || []).length, nm.get(s.penulis) || s.penulis, nm.get(s.penelaah) || s.penelaah || '', s.drive || '']);
     const ps = [['NIM', 'Nama', 'Prodi'], ...(await semua('select nim,nama,prodi from peserta order by nim')).map(m => [m.nim, m.nama, m.prodi])];
     const hasil = await semua('select p.*,m.nama,m.prodi,s.nama sesiNama,s.tujuan,s.contoh from percobaan p join peserta m on m.nim=p.nim join sesi s on s.id=p.sesi where p.selesai is not null order by p.selesai desc');
     const tgl = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
@@ -252,7 +257,7 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   }
   async function sinkron(alasan) {
     tuntut(G?.sheet, 409, 'Google Sheets belum diatur (GOOGLE_SHEET_ID).');
-    try { const r = await G.tulisTab(await isiSheet()); await simpanAtur('sinkron', { jam: jam(), alasan, ok: true }); return r; }
+    try { await G.tabMasukan(TAB_IMPOR, JUDUL_IMPOR).catch(() => {}); const r = await G.tulisTab(await isiSheet()); await simpanAtur('sinkron', { jam: jam(), alasan, ok: true }); return r; }
     catch (e) { await simpanAtur('sinkron', { jam: jam(), alasan, ok: false, galat: e.message }); throw new Galat(502, 'Sinkron gagal: ' + e.message); }
   }
   function sinkronNanti(alasan) { if (G?.sheet) tunggu(sinkron(alasan)); }
@@ -519,8 +524,14 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
     },
     'POST /api/staf/peserta/sheets': async u => {
       hanyaStaf(u, 'peserta.kelola'); tuntut(G?.sheet, 409, 'Google Sheets belum diatur.');
-      let v; try { v = await G.bacaTab('Peserta'); } catch (e) { throw new Galat(502, 'Tab "Peserta" tidak terbaca: ' + e.message); }
-      return imporPeserta(u, v.map(r => r.map(x => String(x ?? '').trim())).filter(x => x[0] && x[0].toLowerCase() !== 'nim'));
+      let v;
+      try { if (await G.tabMasukan(TAB_IMPOR, JUDUL_IMPOR)) throw new Galat(409, `Tab "${TAB_IMPOR}" baru saja dibuat di spreadsheet. Isi NIM, Nama, Prodi mulai baris 2, lalu tekan Ambil lagi.`); v = await G.bacaTab(TAB_IMPOR); }
+      catch (e) { if (e instanceof Galat) throw e; throw new Galat(502, `Tab "${TAB_IMPOR}" tidak terbaca: ` + e.message); }
+      const baris = v.map(r => r.map(x => String(x ?? '').trim())).filter(x => x[0] && x[0].toLowerCase() !== 'nim');
+      tuntut(baris.length, 400, `Tab "${TAB_IMPOR}" masih kosong. Isi NIM, Nama, Prodi mulai baris 2.`);
+      const salah = baris.map((x, i) => [x, i]).filter(([x]) => !/^[\w.-]{3,20}$/.test(x[0]) || !x[1]).slice(0, 5);
+      tuntut(!salah.length, 400, 'Baris belum benar (NIM 3-20 huruf/angka, Nama wajib): ' + salah.map(([x]) => x[0] || '(kosong)').join(', ') + '. Tidak ada yang diambil.');
+      return imporPeserta(u, baris);
     },
     'GET /api/staf/pantau': async (u, b, c) => {
       hanyaStaf(u, 'sesi.awas');
