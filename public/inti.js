@@ -17,13 +17,13 @@ export const inisial = n => String(n || '?').split(/\s+/).filter(Boolean).slice(
 // x-perangkat: token perangkat ujian; tanpa ini server menolak semua permintaan ruang ujian
 export const kepalaApi = () => ({ authorization: 'Bearer ' + (S.diri?.token || ''), ...(S.perangkat ? { 'x-perangkat': S.perangkat } : {}) });
 export async function ambilBiner(p, b) {
-  let r; try { r = await fetch(p, { method: b ? 'POST' : 'GET', headers: kepalaApi(), body: b ? JSON.stringify(b) : undefined }); }
+  let r; try { r = await fetch(p, { method: b ? 'POST' : 'GET', headers: kepalaApi(), body: b ? JSON.stringify(b) : undefined, signal: AbortSignal.timeout(30000) }); }
   catch { throw Object.assign(new Error('Server tidak terjangkau. Periksa jaringan.'), { luring: true }); }
   if (!r.ok) { const x = await r.json().catch(() => ({})); if (r.status === 401 && S.diri) keluar(); throw Object.assign(new Error(x.galat || 'Galat ' + r.status), { s: r.status }); }
   return r.blob();
 }
 export async function api(m, p, b) {
-  let r; try { r = await fetch(p, { method: m, headers: kepalaApi(), body: b ? JSON.stringify(b) : undefined }); }
+  let r; try { r = await fetch(p, { method: m, headers: kepalaApi(), body: b ? JSON.stringify(b) : undefined, signal: AbortSignal.timeout(30000) }); }
   catch { throw Object.assign(new Error('Server tidak terjangkau. Periksa jaringan.'), { luring: true }); }
   const x = await r.json().catch(() => ({})); if (r.ok) return x;
   if (r.status === 401 && S.diri) { keluar(); }

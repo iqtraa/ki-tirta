@@ -71,11 +71,15 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   if (!jauh && berkas !== ':memory:') fs.mkdirSync(path.dirname(berkas), { recursive: true });
   const db = sambung({ url: jauh || (berkas === ':memory:' ? ':memory:' : pathToFileURL(berkas).href), authToken: env.TURSO_AUTH_TOKEN });
   if (!jauh) await db.skrip('pragma journal_mode=wal; pragma busy_timeout=5000;');
-  await db.skrip(SKEMA_SQL);
   const { satu, semua, jalan, batch } = db;
+  // Jalur cepat cold start: bila versi skema di basis data sudah sama, lewati skrip skema dan tulisan awal.
+  // Tanpa ini, setiap instans Vercel baru menulis DDL dan berebut kunci tulis dengan jawaban peserta saat ujian ramai.
+  const VERSI = sha(SKEMA_SQL + '|awal-1').slice(0, 16);
+  const cepat = (await satu("select v from atur where k='skema'").catch(() => null))?.v === VERSI;
+  if (!cepat) await db.skrip(SKEMA_SQL);
 
   // rahasia penanda token dan kunci audio: dari lingkungan, atau dibuat sekali dan disimpan
-  await jalan("insert or ignore into atur values('rahasia',?)", randomBytes(32).toString('hex'));
+  if (!cepat) await jalan("insert or ignore into atur values('rahasia',?)", randomBytes(32).toString('hex'));
   const rahasia = env.KT_RAHASIA || (await satu("select v from atur where k='rahasia'")).v;
   const hmac = s => createHmac('sha256', rahasia).update(s).digest();
 
@@ -90,6 +94,7 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   }
   const audit = (aktor, aksi, data) => tulis([], aktor, aksi, data);
 
+  if (!cepat) {
   if (!await satu('select 1 from akun')) await batch([['sa1', 'Super Admin 1', 'Pengelola Ki-Tirta', 'super'], ['sa2', 'Super Admin 2', 'Pengelola Ki-Tirta', 'super'], ['adm1', 'Admin Contoh', 'Tim Unit Bahasa', 'admin']]
     .map(([i, n, j, p]) => ['insert or ignore into akun values(?,?,?,?,?,1,?)', i, n, j, p, kodeAcak(10), jam()]));
   await jalan("insert or ignore into atur values('ttd',?)", JSON.stringify(TTD_AWAL));
@@ -100,6 +105,7 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   for (const b of await semua('select distinct audio from bank where audio is not null and audio not in (select id from berkas)')) {
     const f = path.join(dirAudio, path.basename(b.audio)); if (!fs.existsSync(f)) continue;
     const d = fs.readFileSync(f); await jalan('insert or ignore into berkas(id,mime,data,ukuran,cap,asal,jam) values(?,?,?,?,?,?,?)', b.audio, f.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav', d, d.length, sha(d), 'pindahan berkas lokal', jam());
+  }
   }
 
   let G = null, galatG = null; try { G = google(env); } catch (e) { galatG = e.message; }
@@ -129,7 +135,8 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   let namaAkun = null; const nama = async i => { namaAkun ||= new Map((await semua('select id,nama from akun')).map(a => [a.id, a.nama])); return namaAkun.get(i) || (['contoh', 'sistem'].includes(i) ? 'data contoh' : i); };
   const ttd = async () => J((await satu("select v from atur where k='ttd'")).v);
   const atur = async k => { const r = await satu('select v from atur where k=?', k); return r ? J(r.v) : null; };
-  { const sv = await atur('suara'); if (!sv?.mesin) await jalan("update atur set v=? where k='suara'", JSON.stringify(SUARA_AWAL)); }
+  if (!cepat) { const sv = await atur('suara'); if (!sv?.mesin) await jalan("update atur set v=? where k='suara'", JSON.stringify(SUARA_AWAL));
+    await jalan("insert into atur values('skema',?) on conflict(k) do update set v=excluded.v", VERSI); }
   const simpanAtur = (k, v) => jalan('insert into atur values(?,?) on conflict(k) do update set v=excluded.v', k, JSON.stringify(v));
   const daftarId = form => JSON.stringify(form.blok.flatMap(b => b.sets.flatMap(s => s.butir.map(q => q.id))));
   const butirDari = async ids => new Map((await semua('select * from butir where id in (select value from json_each(?))', JSON.stringify(ids))).map(x => [x.id, x]));
