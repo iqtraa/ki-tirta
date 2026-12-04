@@ -499,6 +499,17 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
       const baris = String(b.csv || '').split(/\r?\n/).map(x => x.split(/[;,\t]/).map(y => y.trim())).filter(x => x[0] && x[0].toLowerCase() !== 'nim');
       return imporPeserta(u, baris);
     },
+    // Pembersih uji beban: hanya peserta ber-NIM "UJI-" dan sesi bernama "[UJI BEBAN]". Rantai audit tidak disentuh.
+    'POST /api/staf/uji/bersihkan': async u => {
+      hanyaStaf(u, 'akun');
+      const ses = (await semua("select id from sesi where nama like '[UJI BEBAN]%'")).map(r => r.id), sj = JSON.stringify(ses);
+      const per = "(select id from percobaan where sesi in (select value from json_each(?1)) or nim like 'UJI-%')";
+      const n = await satu(`select (select count(*) from peserta where nim like 'UJI-%') peserta, (${per.slice(1, -1).replace('select id', 'select count(*)')}) percobaan`, sj);
+      await tulis([[`delete from jawab where percobaan in ${per}`, sj], [`delete from putar where percobaan in ${per}`, sj], [`delete from peristiwa where percobaan in ${per}`, sj],
+        [`delete from sertifikat where percobaan in ${per}`, sj], [`delete from percobaan where id in ${per}`, sj], ["delete from latih where nim like 'UJI-%'"],
+        ["delete from peserta where nim like 'UJI-%'"], ['delete from sesi where id in (select value from json_each(?1))', sj]], u.id, 'uji-bersihkan', { sesi: ses.length, peserta: n.peserta, percobaan: n.percobaan });
+      sinkronNanti('peserta'); return { sesi: ses.length, peserta: n.peserta, percobaan: n.percobaan };
+    },
     'POST /api/staf/peserta/sheets': async u => {
       hanyaStaf(u, 'peserta.kelola'); tuntut(G?.sheet, 409, 'Google Sheets belum diatur.');
       let v; try { v = await G.bacaTab('Peserta'); } catch (e) { throw new Galat(502, 'Tab "Peserta" tidak terbaca: ' + e.message); }

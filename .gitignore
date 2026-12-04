@@ -8,3 +8,6 @@ KODE-AKSES*.txt
 *.db
 *.db-*
 *.log
+
+# bank soal ujian beserta kunci: rahasia, hanya di komputer pengelola dan di basis data
+tools/bank-penuh.*
