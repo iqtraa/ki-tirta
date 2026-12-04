@@ -8,6 +8,8 @@ import { createDecipheriv } from 'node:crypto';
 
 const N = +process.argv[2] || 150;
 const URL0 = (process.env.KT_URL || 'https://kitirta.poltek-petrokimia.ac.id').replace(/\/$/, '');
+// KT_PIKIR = detik berpikir rata-rata per soal (bawaan 0,9 = beban padat ~70 permintaan/detik; 10 = mendekati ujian nyata)
+const PIKIR = Math.max(0.2, +(process.env.KT_PIKIR || 0.9)) * 1000;
 const AKUN = process.env.KT_AKUN || 'sa1', KODE = process.env.KT_KODE;
 if (!KODE) { console.error('Isi dulu kode akses super admin di variabel KT_KODE.'); process.exit(2); }
 
@@ -67,7 +69,7 @@ async function peserta(i) {
       for (const x of s.butir) {
         await minta('jawab', 'POST', '/api/ujian/jawab', { id: k.id, jawab: [{ butir: x.id, pilih: Math.floor(Math.random() * 4) }] }, t, d); hasil.jawab++;
         if (x.no % 10 === 0) await minta('keadaan', 'POST', '/api/ujian/keadaan', { id: k.id }, t, d);
-        await jeda(300 + Math.random() * 900); // waktu berpikir dipadatkan: ±1 detik per soal
+        await jeda(PIKIR * (0.35 + Math.random() * 1.3)); // waktu berpikir per soal, rata-rata KT_PIKIR detik
       }
     }
     await minta('maju', 'POST', '/api/ujian/maju', { id: k.id, bagian: k.blok.bagian }, t, d);
