@@ -17,14 +17,18 @@ export function rute() {
 addEventListener('hashchange', rute);
 
 // ---------- masuk
-// Sungai lima jenjang: dari Mata Air ke Samudra. Garisnya mengalir, stasiunnya menyala bergiliran.
-const SUNGAI = `<svg class="sungai" viewBox="0 0 640 260" aria-hidden="true">
-<defs><linearGradient id="gs" x1="0" x2="1"><stop offset="0" stop-color="#86B6C8" stop-opacity=".25"/><stop offset="1" stop-color="#E9C77B" stop-opacity=".9"/></linearGradient></defs>
-${[0, 1, 2, 3].map(i => `<path d="M-20 ${200 - i * 34}C120 ${150 - i * 30} 230 ${250 - i * 34} 360 ${180 - i * 30}S560 ${120 - i * 26} 680 ${90 - i * 24}" fill="none" stroke="#fff" stroke-opacity=".05" stroke-width="1"/>`).join('')}
-<path id="alur" d="M16 214C96 214 104 172 176 166S262 196 320 150 418 96 478 96 560 60 624 40" fill="none" stroke="url(#gs)" stroke-width="10" stroke-linecap="round" opacity=".35"/>
-<path d="M16 214C96 214 104 172 176 166S262 196 320 150 418 96 478 96 560 60 624 40" fill="none" stroke="#DCEBF0" stroke-width="2" stroke-dasharray="2 12" stroke-linecap="round" class="alir"/>
-${[[16, 214, 'Mata Air'], [176, 166, 'Anak Sungai'], [320, 150, 'Sungai'], [478, 96, 'Muara'], [624, 40, 'Samudra']].map(([x, y, n], i) => `<g class="stasiun" style="--i:${i}"><circle cx="${x}" cy="${y}" r="13" class="halo"/><circle cx="${x}" cy="${y}" r="6.5" class="titik"/><text x="${x}" y="${y + (i % 2 ? -22 : 30)}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${i + 1} · ${n}</text></g>`).join('')}
-</svg>`;
+// Lima jenjang sebagai lima garis skala; satu aliran biru lembut mengalir melewati titik tiap jenjang (motif tirta).
+const SUNGAI = (() => {
+  const nama = ['Mata Air', 'Anak Sungai', 'Sungai', 'Muara', 'Samudra'], x0 = 150, x1 = 620, y = k => 34 + k * 48;
+  const besar = [.58, .76, .4, .22, .52], kecil = [[.12, .3, .45], [.2, .5, .88], [.08, .66, .7], [.48, .6, .9], [.3, .36, .8]];
+  const X = p => (x0 + p * (x1 - x0)).toFixed(1), pts = besar.map((p, k) => [X(p), y(k)]);
+  const d = pts.map(([x, yy], k) => { if (!k) return `M${x} ${yy}`; const [px, py] = pts[k - 1], ym = (py + yy) / 2; return `C${px} ${ym} ${x} ${ym} ${x} ${yy}`; }).join(' ');
+  return `<svg class="sungai" viewBox="0 0 640 260" aria-hidden="true"><defs><filter id="kabut" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+  <path d="${d}" fill="none" stroke="#46A8DE" stroke-opacity=".75" stroke-width="16" stroke-linecap="round" filter="url(#kabut)" class="alir-kabut"/>
+  ${nama.map((n, k) => `<g class="jenjang-baris" style="--i:${k}"><text x="0" y="${y(k) + 4}">${n.toUpperCase()}</text><line x1="${x0}" x2="${x1}" y1="${y(k)}" y2="${y(k)}"/>
+    ${kecil[k].map(p => `<circle cx="${X(p)}" cy="${y(k)}" r="2.6" class="kecil"/>`).join('')}<circle cx="${X(besar[k])}" cy="${y(k)}" r="6.5" class="besar"/></g>`).join('')}
+  </svg>`;
+})();
 function hlmMasuk() {
   const sbg = simpan.get('sbg') || 'mhs';
   app.innerHTML = `<main class="masuk">

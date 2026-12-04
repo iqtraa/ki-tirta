@@ -38,18 +38,18 @@ function hlmBeranda(app, d) {
     <p class="m">${d.jatuh ? `<b>${d.jatuh} soal</b> menunggu diulang hari ini. Sepuluh menit cukup.` : akhir ? 'Lanjutkan perjalanan dari keterampilan yang paling lemah.' : 'Mulailah dengan tes penempatan agar jalur belajar Anda tepat.'}</p></div>
     <a class="btn utama" href="#/latihan">${ik('latih')}Latihan sekarang</a></div>
   <div class="dasbor">
-    <section class="kartu gelap sorot naik k7" style="--i:1">
-      <div class="kartu-kepala"><span class="eyebrow terang">${ik('sertifikat')}Skor terakhir</span>${akhir ? `<span class="m terang">${e(akhir.nama)} · ${tglP(akhir.selesai)}</span>` : ''}</div>
+    <section class="kartu gelap naik k7" style="--i:1">
+      <div class="kartu-kepala"><span class="eyebrow terang">Skor terakhir</span>${akhir ? `<span class="m terang">${e(akhir.nama)} · ${tglP(akhir.selesai)}</span>` : ''}</div>
       ${h ? `<div class="skor-utama"><div class="cincin-skor">${cincin((h.total - lo) / (hi - lo), { r: 62, tebal: 10, kelas: 'terang' })}<div><b data-hitung="${h.total}">${h.total}</b><small>${persen ? 'dari 100' : '310–677'}</small></div></div>
-        <div class="skor-ket"><span class="jenjang-lencana">${ik('ombak')}${e(h.level || 'Belum ditetapkan')}</span><p>Galat baku ±${h.galat}. ${h.dekatBatas.length ? `Dekat batas ${e(h.dekatBatas.join(', '))}; baca bersama galatnya.` : berikut ? `<b>${kurang} poin</b> lagi menuju ${e(berikut.nama)}.` : 'Jenjang tertinggi tercapai.'}</p>
+        <div class="skor-ket"><span class="jenjang-lencana">${e(h.level || 'Belum ditetapkan')}</span><p>Galat baku ±${h.galat}. ${h.dekatBatas.length ? `Dekat batas ${e(h.dekatBatas.join(', '))}; baca bersama galatnya.` : berikut ? `<b>${kurang} poin</b> lagi menuju ${e(berikut.nama)}.` : 'Jenjang tertinggi tercapai.'}</p>
         <div class="bagian3">${['L', 'S', 'R'].map((b, j) => { const x = h.bagian[b], p = x.n ? x.x / x.n : 0; return `<div><span>${NB[b]}<b>${x.skala == null ? '–' : Math.round(x.skala)}</b></span><i style="--p:${p};--i:${j}"></i><small>${x.x}/${x.n} benar</small></div>`; }).join('')}</div></div></div>
         ${berikut && i >= 0 ? `<div class="menuju"><span>Menuju <b>${e(berikut.nama)}</b></span><span>${h.total} / ${berikut.min}</span><i style="--p:${Math.max(0, Math.min(1, (h.total - lv[i].min) / (berikut.min - lv[i].min)))}"></i></div>` : ''}
         <p class="catatan-kaki">${e(akhir.skema.nama)}${akhir.skema.disahkan ? '' : ' · skema belum disahkan'} · bukan skor TOEFL® resmi${akhir.contoh ? ' · <b>sesi contoh</b>, jangan dipakai untuk keputusan' : ''}</p>`
-      : `<div class="kosong-gelap">${ik('bendera', 'besar')}<div><h3 class="h2">Belum ada skor</h3><p>Ikuti tes penempatan dengan kode sesi dari Unit Bahasa. Hasilnya menentukan titik awal Anda di peta.</p></div></div>
-        <ol class="alur-tirta">${[['bendera', 'Tes', 'Tes penempatan struktur ITP: Listening, Structure, Reading.'], ['peta', 'Refleksi', 'Peta menunjukkan keterampilan yang kuat dan yang lemah.'], ['latih', 'Instruksi', 'Latihan harian dimulai dari keterampilan terlemah, diulang berjarak.'], ['ombak', 'Tingkat', 'Naik jenjang dari Mata Air sampai Samudra.'], ['sertifikat', 'Atestasi', 'Sertifikat institusi yang dapat diperiksa keasliannya.']].map(([i2, t2, s2], j) => `<li style="--i:${j}"><span>${ik(i2)}</span><b>${t2}</b><small>${s2}</small></li>`).join('')}</ol>`}
+      : `<div class="tanpa-skor"><h3 class="h2">Belum ada skor</h3><p>Ikuti tes penempatan dengan kode sesi dari Unit Bahasa. Hasilnya menentukan titik awal Anda di peta.</p></div>
+        <ol class="alur-tirta">${[['Tes', 'Tes penempatan struktur ITP: Listening, Structure, Reading.'], ['Refleksi', 'Peta menunjukkan keterampilan yang kuat dan yang lemah.'], ['Instruksi', 'Latihan harian dari keterampilan terlemah, diulang berjarak.'], ['Tingkat', 'Naik jenjang dari Mata Air sampai Samudra.'], ['Atestasi', 'Sertifikat institusi yang dapat diperiksa keasliannya.']].map(([t2, s2], j) => `<li style="--i:${j}"><span>0${j + 1}</span><b>${t2}</b><small>${s2}</small></li>`).join('')}</ol>`}
     </section>
     <section class="kartu naik k5" style="--i:2">
-      <div class="kartu-kepala"><h2 class="h3">${ik('petir')}${berjalan ? 'Lanjutkan ujian' : 'Masuk ruang ujian'}</h2>${berjalan ? cip('sedang berjalan', 'emas') : ''}</div>
+      <div class="kartu-kepala"><h2 class="h3">${berjalan ? 'Lanjutkan ujian' : 'Masuk ruang ujian'}</h2>${berjalan ? cip('sedang berjalan', 'emas') : ''}</div>
       ${berjalan ? `<p class="m">${e(berjalan.nama)} belum selesai. Masukkan lagi kode sesinya.</p>` : '<p class="m">Masukkan enam huruf kode sesi dari pengawas.</p>'}
       <form id="fu" class="tumpuk">
         <label class="kode-kotak"><span class="sr">Kode sesi</span><input name="kode" id="ksesi" maxlength="6" required autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text">${'<i></i>'.repeat(6)}</label>
@@ -59,22 +59,23 @@ function hlmBeranda(app, d) {
         <p class="m kecil">${ik('info')}Dicatat: jam jawaban dan berapa kali halaman ditinggalkan. Kamera dan mikrofon tidak dipakai.</p>
       </form>
     </section>
-    <section class="kartu naik k8 klik" style="--i:3" data-ke="#/peta">
-      <div class="kartu-kepala"><h2 class="h3">${ik('peta')}Perjalanan jenjang</h2><a href="#/peta" class="tautan">Buka peta ${ik('panah')}</a></div>
-      ${jalurJenjang(lv.length ? lv : NAMA_J.map((n, j) => ({ nama: 'Tirta ' + (j + 1) + ' · ' + n })), i)}
-      <div class="wil-ringkas">${['L', 'S', 'R'].map((b, j) => { const a = d.terampil.filter(x => BAG(x.k) === b), c = s => a.filter(x => tingkat(x) === s).length, ada = a.filter(x => x.n), rata = ada.length ? ada.reduce((s, x) => s + x.b, 0) / Math.max(1, ada.reduce((s, x) => s + x.n, 0)) : 0;
-        return `<div style="--i:${j}"><span class="bag-lencana ${b}">${b}</span><div class="min"><b>${NBP[b]}</b><small>${c('kuat')} kuat · ${c('tumbuh')} berkembang · ${c('lemah')} lemah · ${c('kabut')} belum</small></div><span class="bar-mini"><i style="--p:${rata}"></i></span></div>`; }).join('')}</div>
+    <section class="kartu naik k8" style="--i:3">
+      <div class="kartu-kepala"><h2 class="h3">Perjalanan jenjang</h2><a href="#/peta" class="tautan">Buka peta ${ik('panah')}</a></div>
+      ${skalaJenjang(lv.length ? lv : NAMA_J.map((n, j) => ({ nama: n })), i)}
+      <div class="sub-judul"><span>Penguasaan per bagian</span><small>titik kecil = keterampilan · titik besar = rata-rata</small></div>
+      ${skala(['L', 'S', 'R'].map(b => { const a = d.terampil.filter(x => BAG(x.k) === b && x.n), n = a.reduce((s, x) => s + x.n, 0), rata = n ? a.reduce((s, x) => s + x.b, 0) / n : null;
+        return { label: NB[b], p: rata, titik: a.map(x => x.kuasa), nilai: rata == null ? 'belum' : Math.round(rata * 100) + '%' }; }))}
     </section>
     <section class="kartu naik k4" style="--i:4">
-      <div class="kartu-kepala"><h2 class="h3">${ik('latih')}Latihan</h2>${d.jatuh ? cip(d.jatuh + ' jatuh tempo', 'emas') : ''}</div>
+      <div class="kartu-kepala"><h2 class="h3">Latihan</h2>${d.jatuh ? cip(d.jatuh + ' jatuh tempo', 'emas') : ''}</div>
       <div class="latih-ring">${cincin(akurasi, { r: 38, tebal: 8 })}<div><b data-hitung="${Math.round(akurasi * 100)}">0</b><small>% tepat</small></div></div>
       <div class="angka-kecil"><div><b data-hitung="${d.latih.soal}">0</b><small>soal dicoba</small></div><div><b data-hitung="${d.latih.coba}">0</b><small>kali menjawab</small></div></div>
       <a href="#/latihan" class="btn kedua penuh">${ik('putar')}${d.jatuh ? 'Ulang yang jatuh tempo' : 'Mulai latihan'}</a>
     </section>
-    <section class="kartu naik k6" style="--i:5"><div class="kartu-kepala"><h2 class="h3">${ik('awas')}Perlu dikuatkan</h2><a class="tautan" href="#/peta">Semua ${ik('panah')}</a></div>
-      ${lemah.length ? `<ul class="daftar-lemah">${lemah.map(x => `<li><span class="titik-t ${tingkat(x)}"></span><span class="min"><b>${e(pendek(x.k))}</b><small>${NB[BAG(x.k)]} · ${x.n < 3 ? 'data sedikit' : Math.round(x.kuasa * 100) + '% dikuasai'}</small></span><span class="bar-mini"><i style="--p:${x.kuasa}"></i></span><a class="btn kedua kecil" href="#/latihan?k=${encodeURIComponent(x.k)}">Latih</a></li>`).join('')}</ul>` : kosong('peta', 'Peta masih berkabut', 'Terisi sesudah ujian atau latihan pertama.')}
+    <section class="kartu naik k6" style="--i:5"><div class="kartu-kepala"><h2 class="h3">Perlu dikuatkan</h2><a class="tautan" href="#/peta">Semua ${ik('panah')}</a></div>
+      ${lemah.length ? `<ul class="daftar-lemah">${lemah.map(x => `<li><span class="min"><b>${e(pendek(x.k))}</b><small>${NB[BAG(x.k)]} · ${x.n < 3 ? 'data sedikit' : Math.round(x.kuasa * 100) + '% dikuasai'}</small></span>${trekMini(x.n < 3 ? null : x.kuasa)}<a class="btn kedua kecil" href="#/latihan?k=${encodeURIComponent(x.k)}">Latih</a></li>`).join('')}</ul>` : kosong('peta', 'Peta masih berkabut', 'Terisi sesudah ujian atau latihan pertama.')}
     </section>
-    <section class="kartu naik k6" style="--i:6"><div class="kartu-kepala"><h2 class="h3">${ik('riwayat')}Riwayat terakhir</h2><a class="tautan" href="#/riwayat">Semua ${ik('panah')}</a></div>
+    <section class="kartu naik k6" style="--i:6"><div class="kartu-kepala"><h2 class="h3">Riwayat terakhir</h2><a class="tautan" href="#/riwayat">Semua ${ik('panah')}</a></div>
       ${d.riwayat.length ? `<ul class="daftar-riwayat">${d.riwayat.slice(0, 4).map(r => `<li><span class="tujuan ${r.tujuan}">${ik(r.tujuan === 'sertifikat' ? 'sertifikat' : r.tujuan === 'latihan' ? 'latih' : 'bendera')}</span><span class="min"><b>${e(r.nama)}</b><small>${r.selesai ? tglP(r.selesai) : 'sedang berjalan'} · ${e(r.tujuan)}</small></span>${r.hasil ? `<b class="angka">${r.hasil.total ?? '–'}</b>` : `<small class="m">${r.selesai ? 'menunggu sesi ditutup' : ''}</small>`}${r.nomor ? `<a class="btn hantu ikon" href="#/cek/${e(r.nomor)}" title="Sertifikat">${ik('sertifikat')}</a>` : ''}</li>`).join('')}</ul>` : kosong('riwayat', 'Belum ada riwayat', 'Ujian yang selesai akan tampil di sini.')}
     </section>
   </div>`;
@@ -90,70 +91,67 @@ function hlmBeranda(app, d) {
     if (k.selesai) return kabar('Ujian ini sudah selesai.'); document.documentElement.requestFullscreen?.().catch(() => {}); hlmUjian(app, k);
   });
 }
-function jalurJenjang(lv, i) {
-  const n = lv.length, w = 100 / (n - 1 || 1);
-  return `<div class="jenjang-jalur" style="--n:${n};--capai:${Math.max(0, i) / (n - 1 || 1)}"><div class="jj-garis"><i></i></div>${lv.map((l, j) => `<div class="jj-titik ${j < i ? 'lalu' : j === i ? 'kini' : ''}" style="left:${j * w}%"><span class="jj-bulat">${j === i ? ik('bendera') : j < i ? ik('centang') : j + 1}</span><b>${e(String(l.nama).split('·').pop().trim())}</b><small>${l.min != null ? '≥ ' + l.min : ''}</small></div>`).join('')}${i < 0 ? '<span class="jj-mulai">Mulai di sini</span>' : ''}</div>`;
+// ---------- komponen skala: garis tipis 0–100%, titik penguasaan, dan satu aliran biru lembut yang menghubungkan titik.
+// baris: { label, p (0..1 atau null), titik: [p kecil...], nilai, sub, kunci }
+const AMBANG = [.5, .7]; // batas Perlu dikuatkan / Berkembang / Kuat (sama dengan fungsi tingkat)
+function aliranD(pts) { // kurva bertangen tegak antar-baris: mengalir seperti air, bukan garis patah
+  return pts.map(([x, y], k) => { if (!k) return `M${x} ${y}`; const [x0, y0] = pts[k - 1], ym = (y0 + y) / 2; return `C${x0} ${ym} ${x} ${ym} ${x} ${y}`; }).join(' ');
+}
+function skala(baris, { pilih, kelas = '' } = {}) {
+  const n = baris.length, pts = baris.map((b, j) => b.p == null ? null : [+(b.p * 100).toFixed(2), +((j + .5) / n * 100).toFixed(2)]).filter(Boolean);
+  return `<div class="skala ${kelas}" style="--n:${n}">
+    <div class="sk-latar" aria-hidden="true">${AMBANG.map(a => `<i style="--p:${a}"></i>`).join('')}${pts.length > 1 ? `<svg class="sk-aliran" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${aliranD(pts)}"/></svg>` : ''}</div>
+    ${baris.map((b, j) => `<div class="sk-baris${b.kunci && b.kunci === pilih ? ' dipilih' : ''}${b.p == null ? ' sk-kosong' : ''}" style="--j:${j}"${b.kunci ? ` data-k="${e(b.kunci)}" tabindex="0" role="button" aria-label="${e(b.label)}: ${e(b.nilai)}"` : ''}>
+      <span class="sk-label">${e(b.label)}</span>
+      <span class="sk-garis">${(b.titik || []).map(p => `<i style="--p:${p}"></i>`).join('')}<b style="--p:${b.p ?? 0}"></b></span>
+      <span class="sk-nilai">${e(b.nilai)}${b.sub ? `<small>${e(b.sub)}</small>` : ''}</span></div>`).join('')}
+  </div>`;
+}
+const trekMini = p => `<span class="trek-mini${p == null ? ' sk-kosong' : ''}" style="--p:${p ?? 0}"><b></b></span>`;
+function skalaJenjang(lv, i) {
+  const n = lv.length, x = j => j / (n - 1 || 1), nm = l => String(l.nama).split('·').pop().trim();
+  return `<div class="jenjang-skala" style="--capai:${Math.max(0, i) / (n - 1 || 1)}"><div class="js-garis"><i></i></div>
+    ${lv.map((l, j) => `<div class="js-titik ${j < i ? 'lalu' : j === i ? 'kini' : ''}" style="--x:${x(j)}"><i></i><b>${e(nm(l))}</b><small>${j === i ? 'Anda di sini' : l.min != null ? '≥ ' + l.min : i < 0 && !j ? 'mulai di sini' : ''}</small></div>`).join('')}</div>`;
 }
 
-// ---------- peta kemampuan: sungai jenjang membelah tiga wilayah keterampilan
-const WIL = { L: { cx: 255, cy: 160, rx: 215, ry: 108, t: 'Listening' }, S: { cx: 255, cy: 432, rx: 215, ry: 104, t: 'Structure' }, R: { cx: 865, cy: 300, rx: 200, ry: 205, t: 'Reading' } };
-const SUNGAI_D = 'M560 18C520 80 610 120 585 180S500 260 540 320 640 390 600 450 560 520 560 560';
-const ST = [[560, 18], [585, 180], [540, 320], [600, 450], [560, 556]];
-function letak(arr, w) { // letakkan simpul berbaris rapi di dalam elips wilayah
-  const n = arr.length, kol = n <= 3 ? n : Math.ceil(Math.sqrt(n * 1.6)), bar = Math.ceil(n / kol);
-  return arr.map((x, j) => {
-    const r = Math.floor(j / kol), dlm = r === bar - 1 ? n - r * kol : kol, c = j - r * kol;
-    const lx = w.rx * (kol > 3 ? 1.32 : 1.1), ly = w.ry * (bar > 2 ? 1.2 : 1);
-    return { ...x, x: w.cx + (dlm > 1 ? (c / (dlm - 1) - .5) * lx * Math.min(1, dlm / kol + .15) : 0), y: w.cy - 8 + (bar > 1 ? (r / (bar - 1) - .5) * ly : 0) };
-  });
-}
+// ---------- peta kemampuan: tiap keterampilan satu baris skala; aliran menghubungkan penguasaan dari atas ke bawah
 function hlmPeta(app, d, pilihAwal) {
-  const { lv, i, berikut, kurang } = posisi(d), lvl = lv.length ? lv : NAMA_J.map((n, j) => ({ nama: 'Tirta ' + (j + 1) + ' · ' + n }));
+  const { lv, i, berikut, kurang } = posisi(d), lvl = lv.length ? lv : NAMA_J.map(n => ({ nama: n }));
   const grup = { L: [], S: [], R: [] }; for (const x of d.terampil) grup[BAG(x.k)].push(x);
-  const simpul = Object.entries(grup).flatMap(([b, a]) => letak(a.sort((p, q) => p.k.localeCompare(q.k)), WIL[b]));
-  const hitung = s => simpul.filter(x => tingkat(x) === s).length;
-  const isi = `<div class="kepala-hal naik"><div><p class="eyebrow">${ik('peta')}Peta kemampuan</p><h1 class="h1">Wilayah yang sudah dan belum Anda kuasai</h1>
-    <p class="m">Sungai di tengah adalah jalur jenjang Anda. Setiap titik adalah satu keterampilan ITP; warnanya menunjukkan penguasaan dari ujian dan latihan.</p></div>
-    <div class="legenda">${['kuat', 'tumbuh', 'lemah', 'kabut'].map(s => `<span><i class="titik-t ${s}"></i>${TK[s]} <b>${hitung(s)}</b></span>`).join('')}</div></div>
+  for (const b in grup) grup[b].sort((p, q) => pendek(p.k).localeCompare(pendek(q.k)));
+  const semua = Object.values(grup).flat(), hitung = st => semua.filter(x => tingkat(x) === st).length;
+  const awal = semua.find(s => s.k === pilihAwal) || semua.slice().sort((a, z) => (tingkat(a) === 'kabut') - (tingkat(z) === 'kabut') || a.kuasa - z.kuasa)[0];
+  const blok = pilih => Object.entries(grup).filter(([, a]) => a.length).map(([b, a]) => { const ada = a.filter(x => x.n >= 3), rata = ada.length ? ada.reduce((s, x) => s + x.kuasa, 0) / ada.length : null;
+    return `<section class="peta-blok"><header><h2 class="eyebrow">${NBP[b]}</h2><small>${a.length} keterampilan · ${rata == null ? 'belum ada data' : 'rata-rata ' + Math.round(rata * 100) + '%'}</small></header>
+      ${skala(a.map(x => ({ label: pendek(x.k), kunci: x.k, p: x.n < 3 ? null : x.kuasa, nilai: x.n < 3 ? '—' : Math.round(x.kuasa * 100) + '%', sub: x.n < 3 ? 'belum' : TK[tingkat(x)].toLowerCase() })), { pilih, kelas: 'rinci' })}</section>`; }).join('');
+  const isi = `<div class="kepala-hal naik"><div><p class="eyebrow">Peta kemampuan</p><h1 class="h1">Keterampilan yang sudah dan belum Anda kuasai</h1>
+    <p class="m">Setiap baris satu keterampilan ITP. Titik bergeser ke kanan seiring penguasaan dari ujian dan latihan; aliran biru menghubungkan semuanya.</p></div>
+    <dl class="ringkas-angka">${['kuat', 'tumbuh', 'lemah', 'kabut'].map(st => `<div><dt>${TK[st]}</dt><dd>${hitung(st)}</dd></div>`).join('')}</dl></div>
   <div class="peta-tata">
-    <section class="kartu peta-kanvas naik" style="--i:1"><svg viewBox="0 0 1100 570" class="peta-svg" role="img" aria-label="Peta keterampilan">
-      <defs><pattern id="kontur" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#C9BFAE" opacity=".55"/></pattern>
-      <radialGradient id="wl" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#FFFEFB"/><stop offset="1" stop-color="#F3EEE4"/></radialGradient>
-      <linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9CC6D5"/><stop offset="1" stop-color="#1D6580"/></linearGradient></defs>
-      <rect width="1100" height="570" fill="url(#kontur)"/>
-      ${Object.entries(WIL).map(([b, w], j) => `<g class="wilayah" style="--i:${j}"><ellipse cx="${w.cx}" cy="${w.cy}" rx="${w.rx + 18}" ry="${w.ry + 14}" class="wil-pantai"/><ellipse cx="${w.cx}" cy="${w.cy}" rx="${w.rx}" ry="${w.ry}" class="wil-darat" fill="url(#wl)"/>
-        ${[.78, .56].map(f => `<ellipse cx="${w.cx}" cy="${w.cy}" rx="${w.rx * f}" ry="${w.ry * f}" class="wil-kontur"/>`).join('')}
-        <text x="${w.cx}" y="${w.cy - w.ry - 20}" class="wil-nama" text-anchor="middle">${w.t}</text></g>`).join('')}
-      <path d="${SUNGAI_D}" class="sungai-tepi"/><path d="${SUNGAI_D}" class="sungai-air"/><path d="${SUNGAI_D}" class="sungai-arus"/>
-      <path d="M0 540C120 520 260 560 400 540S700 520 820 545 1000 530 1100 545V570H0Z" class="laut"/>
-      ${ST.map(([x, y], j) => `<g class="st ${j < i ? 'lalu' : j === i ? 'kini' : ''}" style="--i:${j}"><circle cx="${x}" cy="${y}" r="15" class="st-luar"/><circle cx="${x}" cy="${y}" r="8" class="st-dalam"/>
-        <text x="${x + 24}" y="${y + 4}" class="st-nama">${e(String(lvl[j]?.nama || '').split('·').pop().trim())}${lvl[j]?.min != null ? ` · ≥${lvl[j].min}` : ''}</text></g>`).join('')}
-      ${(() => { const [x, y] = ST[Math.max(0, i)]; return `<g class="pin" transform="translate(${x} ${y})"><circle r="22" class="pin-denyut"/><path d="M0-12a12 12 0 0 1 12 12c0 9-12 22-12 22S-12 9-12 0A12 12 0 0 1 0-12z" transform="translate(0 -30)" class="pin-badan"/><circle cy="-30" r="4.5" fill="#fff"/><text y="-52" text-anchor="middle" class="pin-teks">${i < 0 ? 'Mulai' : 'Anda'}</text></g>`; })()}
-      ${simpul.map((x, j) => { const t = tingkat(x), r = 18 + Math.min(8, x.n * .5); return `<g class="simpul ${t}" data-k="${e(x.k)}" tabindex="0" role="button" aria-label="${e(x.k)}, ${TK[t]}" style="--i:${j}" transform="translate(${x.x.toFixed(1)} ${x.y.toFixed(1)})">
-        <circle r="${r + 7}" class="s-cincin"/><circle r="${r}" class="s-badan"/>${t !== 'kabut' ? `<circle r="${r}" class="s-isi" style="--p:${x.kuasa}" pathLength="100" transform="rotate(-90)"/>` : ''}<text y="4.5" text-anchor="middle" class="s-angka">${x.n < 3 ? '?' : Math.round(x.kuasa * 100)}</text>
-        <text y="${r + 18}" text-anchor="middle" class="s-label">${e(pendek(x.k))}</text></g>`; }).join('')}
-    </svg>
-    <div class="peta-alat"><span>${ik('info')}Klik titik untuk rincian. Angka = persen dikuasai.</span></div></section>
+    <section class="kartu peta-kanvas naik" style="--i:1"><div class="peta-skala-kepala"><span></span><span class="sk-sumbu"><i style="--p:0">0</i><i style="--p:.5">50</i><i style="--p:.7">70</i><i style="--p:1">100%</i></span><span></span></div><div id="pb">${blok(awal?.k)}</div>
+      <p class="peta-alat">Garis tipis di 50% dan 70% memisahkan <i>perlu dikuatkan</i>, <i>berkembang</i>, dan <i>kuat</i>. Pilih satu baris untuk rincian.</p></section>
     <aside class="peta-sisi">
       <section class="kartu naik" style="--i:2" id="rinci"></section>
-      <section class="kartu naik" style="--i:3"><div class="kartu-kepala"><h2 class="h3">${ik('ombak')}Jenjang</h2></div>
-        ${i < 0 ? '<p class="m">Belum ada skor resmi. Ikuti tes penempatan agar pin Anda berpindah dari Mata Air.</p>' : `<p class="m">Anda di <b>${e(lv[i].nama)}</b>.${berikut ? ` Perlu <b>${kurang}</b> poin lagi menuju ${e(berikut.nama)}.` : ' Jenjang tertinggi.'}</p>`}
-        <ol class="tangga">${lvl.map((l, j) => `<li class="${j < i ? 'lalu' : j === i ? 'kini' : ''}"><span>${j + 1}</span><b>${e(String(l.nama).split('·').pop().trim())}</b><small>${l.min != null ? '≥ ' + l.min : ''}</small></li>`).join('')}</ol></section>
+      <section class="kartu naik" style="--i:3"><div class="kartu-kepala"><h2 class="h3">Jenjang</h2></div>
+        ${i < 0 ? '<p class="m">Belum ada skor resmi. Ikuti tes penempatan untuk menentukan titik awal.</p>' : `<p class="m">Anda di <b>${e(lv[i].nama)}</b>.${berikut ? ` Perlu <b>${kurang}</b> poin lagi menuju ${e(berikut.nama)}.` : ' Jenjang tertinggi.'}</p>`}
+        <ol class="tangga">${lvl.map((l, j) => `<li class="${j < i ? 'lalu' : j === i ? 'kini' : ''}"><span>${String(j + 1).padStart(2, '0')}</span><b>${e(String(l.nama).split('·').pop().trim())}</b><small>${l.min != null ? '≥ ' + l.min : ''}</small></li>`).join('')}</ol></section>
     </aside></div>`;
   app.innerHTML = kerangka({ nav: NAV, aktif: 'peta', judul: '<span class="m">Peta kemampuan</span>', isi });
   pasangKerangka();
   const rinci = k => {
-    const x = simpul.find(s => s.k === k) || simpul.slice().sort((a, z) => (tingkat(a) === 'kabut') - (tingkat(z) === 'kabut') || a.kuasa - z.kuasa)[0];
-    $$('.simpul').forEach(g => g.classList.toggle('dipilih', g.dataset.k === x?.k));
+    const x = semua.find(s => s.k === k);
+    $$('#pb .sk-baris').forEach(g => g.classList.toggle('dipilih', g.dataset.k === x?.k));
     if (!x) { $('#rinci').innerHTML = kosong('peta', 'Belum ada keterampilan', 'Bank soal belum berisi soal yang siap.'); return; }
-    const t = tingkat(x), saran = { kabut: 'Data masih sedikit. Kerjakan beberapa soal agar peta tidak menebak.', lemah: 'Mulai dari soal tingkat rendah, baca pembahasannya, lalu ulangi sesuai jadwal.', tumbuh: 'Hampir stabil. Ulangi soal jatuh tempo dan naikkan tingkat kesulitan.', kuat: 'Pertahankan dengan pengulangan berjarak; fokuskan waktu ke wilayah lain.' }[t];
-    $('#rinci').innerHTML = `<div class="kartu-kepala"><span class="cip ${t}">${TK[t]}</span><small class="m">${NBP[BAG(x.k)]}</small></div>
-      <h2 class="h2">${e(pendek(x.k))}</h2><div class="rinci-angka">${cincin(x.kuasa, { r: 34, tebal: 8, kelas: t })}<div><b>${x.n < 3 ? '–' : Math.round(x.kuasa * 100) + '%'}</b><small>${x.b} benar dari ${x.n} soal</small></div></div>
-      <p class="m">${saran}</p><a class="btn utama penuh" href="#/latihan?k=${encodeURIComponent(x.k)}">${ik('latih')}Latih keterampilan ini</a>`;
+    const t = tingkat(x), saran = { kabut: 'Data masih sedikit. Kerjakan beberapa soal agar peta tidak menebak.', lemah: 'Mulai dari soal tingkat rendah, baca pembahasannya, lalu ulangi sesuai jadwal.', tumbuh: 'Hampir stabil. Ulangi soal jatuh tempo dan naikkan tingkat kesulitan.', kuat: 'Pertahankan dengan pengulangan berjarak; fokuskan waktu ke keterampilan lain.' }[t];
+    $('#rinci').innerHTML = `<p class="eyebrow">${NBP[BAG(x.k)]}</p><h2 class="h2">${e(pendek(x.k))}</h2>
+      <div class="rinci-angka"><b>${x.n < 3 ? '—' : Math.round(x.kuasa * 100) + '%'}</b><span><span class="status-teks ${t}">${TK[t]}</span><small>${x.b} benar dari ${x.n} jawaban</small></span></div>
+      ${trekMini(x.n < 3 ? null : x.kuasa)}
+      <p class="m">${saran}</p><a class="btn utama penuh" href="#/latihan?k=${encodeURIComponent(x.k)}">Latih keterampilan ini</a>`;
     $('#rinci').classList.remove('segar'); void $('#rinci').offsetWidth; $('#rinci').classList.add('segar');
   };
-  $$('.simpul').forEach(g => { g.onclick = () => rinci(g.dataset.k); g.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); rinci(g.dataset.k); } }; });
-  rinci(pilihAwal);
+  $('#pb').onclick = ev => { const g = ev.target.closest('.sk-baris[data-k]'); if (g) rinci(g.dataset.k); };
+  $('#pb').onkeydown = ev => { const g = ev.target.closest('.sk-baris[data-k]'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); rinci(g.dataset.k); } };
+  rinci(awal?.k);
 }
 
 // ---------- riwayat
