@@ -62,24 +62,37 @@ function hlmMasuk() {
 }
 
 // ---------- sertifikat publik
+// Lembar A4 mendatar. Satu rona biru tua (tinta, isi, redup, garis) di atas kertas; logo satu-satunya warna lain.
+// Semua ukuran memakai satuan lembar (--u = 1/1123 lebar), jadi tampilan layar dan cetak identik.
+const PITA = (() => { const r = n => Math.round(n * 10) / 10; let s = '';
+  for (let i = 0; i < 34; i++) { const t = i / 33; s += `<path d="M${r(690 + t * 120)} 820C${r(860 - t * 40)} ${r(640 - t * 260)} ${r(900 + t * 150)} ${r(330 + t * 120)} 1150 ${r(-30 + t * 260)}" stroke-opacity="${(0.10 + 0.22 * Math.sin(Math.PI * t)).toFixed(2)}"/>`; }
+  for (let i = 0; i < 18; i++) { const t = i / 17; s += `<path d="M${r(930 + t * 60)} -20C${r(1000 - t * 30)} ${r(150 + t * 90)} ${r(1080 + t * 20)} ${r(240 - t * 60)} 1150 ${r(380 + t * 140)}" stroke-opacity="${(0.06 + 0.12 * Math.sin(Math.PI * t)).toFixed(2)}"/>`; }
+  return s; })();
+const tglEn = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 async function hlmCek(no) {
   let c; try { c = await get('/api/cek?nomor=' + encodeURIComponent(no)); }
   catch (x) { app.innerHTML = `<main class="cek-hal"><div class="kartu kecil-tengah naik">${ik('awas', 'besar bata')}<h1 class="h1">Sertifikat tidak ditemukan</h1><p>${e(x.message)}</p><a class="btn kedua" href="#/">${ik('kiri')}Kembali</a></div></main>`; return; }
-  const sah = c.utuh && c.status === 'terbit', persen = c.jenis === 'persen', t = c.ttd || {};
+  const sah = c.utuh && c.status === 'terbit', persen = c.jenis === 'persen', t = c.ttd || {}, tgl = tglEn(c.tanggal);
+  const skor = (k, v, besar) => `<div class="st-sel${besar ? ' total' : ''}"><span class="st-lbl">${k}</span><b>${v}</b></div>`;
+  const ttd = x => `<div class="st-ttd"><i></i><b>${e(x?.nama || '')}</b><span>${e(x?.jabatan || '')}</span>${x?.nip ? `<span>NIP ${e(x.nip)}</span>` : ''}</div>`;
   app.innerHTML = `<main class="cek-hal"><div class="cek-alat np"><a class="btn hantu" href="#/">${ik('kiri')}Kembali</a>
   <span class="status-sah ${sah ? 'ok' : 'x'}">${ik(sah ? 'audit' : 'awas')}${sah ? 'Sertifikat asli dan berlaku' : c.utuh ? 'Sertifikat telah dicabut' : 'Isi tidak cocok dengan segelnya'}</span><button class="btn kedua" id="ct">${ik('cetak')}Cetak</button></div>
-  <article class="sert naik ${sah ? '' : 'batal'}"><div class="sert-bingkai">
-    <header class="sert-kepala"><img src="assets/logo-pipb.png" alt=""><div><b>Politeknik Industri Petrokimia Banten</b><span>Unit Bahasa · Ki-Tirta</span></div><span class="sert-no">No. ${e(c.nomor)}</span></header>
-    <p class="sert-label">Sertifikat Kompetensi Bahasa Inggris</p>
-    <p class="m">diberikan kepada</p><h1 class="sert-nama">${e(c.nama)}</h1><p class="m">NIM ${e(c.nim)}${c.prodi ? ' · ' + e(c.prodi) : ''}</p>
-    <div class="sert-skor"><div><span class="sert-angka">${c.total}</span><small>${persen ? 'dari 100' : 'skala 310–677'} · galat baku ±${c.galat}</small></div><div class="sert-jenjang"><small>Jenjang</small><b>${e(c.level)}</b></div>
-    <div class="sert-bagian">${['L', 'S', 'R'].map(b => `<div><small>${NB[b]}</small><b>${Math.round(c.bagian[b].skala)}</b></div>`).join('')}</div></div>
-    <p class="m sert-ket">${e(c.sesi)}, ${tglP(c.tanggal)}. Skema: ${e(c.skema)}.${c.dasar ? ` Dasar pengesahan: ${e(c.dasar)}.` : ''}</p>
-    <footer class="sert-kaki"><div class="ttd"><small>${e(t.ketua?.jabatan || 'Ketua Unit Bahasa')}</small><i></i><b>${e(t.ketua?.nama || '')}</b>${t.ketua?.nip ? `<small>NIP ${e(t.ketua.nip)}</small>` : ''}</div>
-    <div class="qr">${renderSVG(location.origin + '/#/cek/' + c.nomor, { border: 1 })}<small>Pindai untuk memeriksa</small></div>
-    <div class="ttd"><small>${e(t.direktur?.jabatan || 'Direktur')}</small><i></i><b>${e(t.direktur?.nama || '')}</b>${t.direktur?.nip ? `<small>NIP ${e(t.direktur.nip)}</small>` : ''}</div></footer>
-    <p class="sert-catatan">Ujian internal institusi dengan struktur ITP Level 1. Skor ini bukan skor TOEFL®. TOEFL and TOEFL ITP are registered trademarks of ETS. This product is not endorsed or approved by ETS.</p>
-  </div></article></main>`;
+  <div class="st-wadah naik"><article class="st ${sah ? '' : 'batal'}" aria-label="Sertifikat ${e(c.nomor)}">
+    <svg class="st-latar" viewBox="0 0 1123 794" aria-hidden="true"><g fill="none" stroke="#1F4A63" stroke-width=".8">${PITA}</g><rect x="18" y="18" width="1087" height="758" fill="none" stroke="#0F2D40" stroke-width="1.2"/><rect x="25" y="25" width="1073" height="744" fill="none" stroke="#C5D1D9" stroke-width=".8"/></svg>
+    <div class="st-isi">
+      <header class="st-kepala"><img src="assets/logo-pipb.png" alt="Politeknik Industri Petrokimia Banten"><img src="assets/logo-kitirta.png" alt="Ki-Tirta"><div><b>POLITEKNIK INDUSTRI PETROKIMIA BANTEN</b><span>Unit Bahasa · Language Unit</span></div></header>
+      <p class="st-label">CERTIFICATE</p><h1 class="st-judul">English Proficiency</h1><p class="st-sub">Sertifikat Kompetensi Bahasa Inggris</p><div class="st-garis"></div>
+      <p class="st-pengantar">This is to certify that</p><p class="st-nama${c.nama.length > 30 ? ' panjang' : ''}">${e(c.nama)}</p>
+      <p class="st-nim">NIM <code>${e(c.nim)}</code>${c.prodi ? '  ·  ' + e(c.prodi) : ''}</p>
+      <p class="st-teks">has completed the Ki-Tirta English Proficiency Test, ITP Level 1 structure, held by the Language Unit of Politeknik Industri Petrokimia Banten on ${tgl}.</p>
+      <div class="st-skor">${skor('TOTAL', c.total, 1)}${['L', 'S', 'R'].map(b => skor(NB[b].toUpperCase(), Math.round(c.bagian[b].skala))).join('')}</div>
+      <p class="st-skala">${persen ? 'Score scale 0–100' : 'Score scale 310–677'} · standard error ±${c.galat}${c.dasar ? ' · Basis: ' + e(c.dasar) : ''}</p>
+    </div>
+    <div class="st-ttd2">${ttd(t.ketua)}${ttd(t.direktur)}</div>
+    <div class="st-nomor"><span class="st-lbl">NO.</span><code>${e(c.nomor)}</code><span>Cilegon, ${tgl}</span></div>
+    <div class="st-qr">${renderSVG(location.origin + '/#/cek/' + c.nomor, { border: 1, blackColor: '#0F2D40' })}<span>Scan to verify</span></div>
+    <p class="st-catatan">Verify this certificate at ${e(location.host)}. Internal institutional test; not a TOEFL® score. TOEFL and TOEFL ITP are registered trademarks of ETS, which does not endorse this product.</p>
+  </article></div></main>`;
   $('#ct').onclick = () => print();
 }
 rute();
