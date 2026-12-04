@@ -258,7 +258,13 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
   async function sinkron(alasan) {
     tuntut(G?.sheet, 409, 'Google Sheets belum diatur (GOOGLE_SHEET_ID).');
     try { await G.tabMasukan(TAB_IMPOR, JUDUL_IMPOR).catch(() => {}); const r = await G.tulisTab(await isiSheet()); await simpanAtur('sinkron', { jam: jam(), alasan, ok: true }); return r; }
-    catch (e) { await simpanAtur('sinkron', { jam: jam(), alasan, ok: false, galat: e.message }); throw new Galat(502, 'Sinkron gagal: ' + e.message); }
+    catch (e) { const m = jelaskanGoogle(e, 'sheet'); await simpanAtur('sinkron', { jam: jam(), alasan, ok: false, galat: m }); throw new Galat(502, 'Sinkron gagal: ' + m); }
+  }
+  function jelaskanGoogle(e, apa) {
+    const s = e?.status || +(/Google (\d{3})/.exec(e?.message || '') || [])[1], surel = G?.email || 'akun layanan';
+    const benda = apa === 'drive' ? 'folder arsip audio' : 'spreadsheet';
+    if (s === 403 || s === 404) return `${e.message}. Akun layanan ${surel} tidak lagi bisa membuka ${benda}. Bagikan ${benda} itu ke alamat tersebut sebagai Editor. Bila ${benda} berada di drive bersama institusi, setelan drive bersama harus mengizinkan berbagi ke luar organisasi, atau tambahkan alamat itu sebagai anggota drive bersama (Pengelola konten).`;
+    return e?.message || String(e);
   }
   function sinkronNanti(alasan) { if (G?.sheet) tunggu(sinkron(alasan)); }
 
@@ -526,7 +532,7 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
       hanyaStaf(u, 'peserta.kelola'); tuntut(G?.sheet, 409, 'Google Sheets belum diatur.');
       let v;
       try { if (await G.tabMasukan(TAB_IMPOR, JUDUL_IMPOR)) throw new Galat(409, `Tab "${TAB_IMPOR}" baru saja dibuat di spreadsheet. Isi NIM, Nama, Prodi mulai baris 2, lalu tekan Ambil lagi.`); v = await G.bacaTab(TAB_IMPOR); }
-      catch (e) { if (e instanceof Galat) throw e; throw new Galat(502, `Tab "${TAB_IMPOR}" tidak terbaca: ` + e.message); }
+      catch (e) { if (e instanceof Galat) throw e; throw new Galat(502, `Tab "${TAB_IMPOR}" tidak terbaca: ` + jelaskanGoogle(e, 'sheet')); }
       const baris = v.map(r => r.map(x => String(x ?? '').trim())).filter(x => x[0] && x[0].toLowerCase() !== 'nim');
       tuntut(baris.length, 400, `Tab "${TAB_IMPOR}" masih kosong. Isi NIM, Nama, Prodi mulai baris 2.`);
       const salah = baris.map((x, i) => [x, i]).filter(([x]) => !/^[\w.-]{3,20}$/.test(x[0]) || !x[1]).slice(0, 5);
@@ -667,10 +673,11 @@ export async function buat({ berkas = path.join(DIR, 'data', 'ki-tirta.db'), jam
       return { google: !!G, galat: galatG, email: G?.email || null, proyek: G?.proyek || null, sheet: G?.sheet ? `https://docs.google.com/spreadsheets/d/${G.sheet}` : null, folder: G?.folder ? `https://drive.google.com/drive/folders/${G.folder}` : null,
         mesin: await mesinKini(), tersedia, piper: PIPER, suara: await atur('suara'), sinkron: await atur('sinkron'), basis: jauh ? 'Turso' : 'SQLite lokal', vercel: !!env.VERCEL };
     },
+    // Galat izin Google diterjemahkan menjadi langkah yang bisa dikerjakan pengelola
     'POST /api/staf/integrasi/uji': async u => {
       hanyaStaf(u, 'akun'); tuntut(G, 409, 'Akun layanan Google belum diatur (GOOGLE_SA_JSON).');
       const hasil = {};
-      const uji = async (k, f) => { try { hasil[k] = { ok: true, ket: await f() }; } catch (e) { hasil[k] = { ok: false, ket: e.message }; } };
+      const uji = async (k, f) => { try { hasil[k] = { ok: true, ket: await f() }; } catch (e) { hasil[k] = { ok: false, ket: jelaskanGoogle(e, k) }; } };
       await uji('suara', async () => { const s = await atur('suara'); if (await mesinKini() !== 'google') return 'Memakai Piper di peramban; Google Text-to-Speech tidak dipakai.'; const d = await G.ucap('<speak>Ready.</speak>', s.pria, s.laju); return `${Math.round(d.length / 1024)} KB dari ${s.pria}`; });
       await uji('sheet', async () => { tuntut(G.sheet, 409, 'GOOGLE_SHEET_ID kosong.'); const j = await G.panggil(`https://sheets.googleapis.com/v4/spreadsheets/${G.sheet}?fields=properties.title`); return j.properties.title; });
       await uji('drive', async () => { tuntut(G.folder, 409, 'GOOGLE_DRIVE_FOLDER kosong.'); const f = await G.infoFolder(); tuntut(f.driveId, 409, `Folder "${f.name}" bukan di Shared Drive; akun layanan tidak dapat menyimpan berkas di My Drive.`); return f.name; });

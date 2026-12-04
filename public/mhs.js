@@ -115,6 +115,7 @@ function skalaJenjang(lv, i) {
 }
 
 // ---------- peta kemampuan: tiap keterampilan satu baris skala; aliran menghubungkan penguasaan dari atas ke bawah
+const SUMBU = '<span class="sk-sumbu" aria-hidden="true"><i style="--p:0">0</i><i style="--p:.5">50</i><i style="--p:.7">70</i><i style="--p:1">100%</i></span>';
 function hlmPeta(app, d, pilihAwal) {
   const { lv, i, berikut, kurang } = posisi(d), lvl = lv.length ? lv : NAMA_J.map(n => ({ nama: n }));
   const grup = { L: [], S: [], R: [] }; for (const x of d.terampil) grup[BAG(x.k)].push(x);
@@ -122,13 +123,13 @@ function hlmPeta(app, d, pilihAwal) {
   const semua = Object.values(grup).flat(), hitung = st => semua.filter(x => tingkat(x) === st).length;
   const awal = semua.find(s => s.k === pilihAwal) || semua.slice().sort((a, z) => (tingkat(a) === 'kabut') - (tingkat(z) === 'kabut') || a.kuasa - z.kuasa)[0];
   const blok = pilih => Object.entries(grup).filter(([, a]) => a.length).map(([b, a]) => { const ada = a.filter(x => x.n >= 3), rata = ada.length ? ada.reduce((s, x) => s + x.kuasa, 0) / ada.length : null;
-    return `<section class="peta-blok"><header><h2 class="eyebrow">${NBP[b]}</h2><small>${a.length} keterampilan · ${rata == null ? 'belum ada data' : 'rata-rata ' + Math.round(rata * 100) + '%'}</small></header>
-      ${skala(a.map(x => ({ label: pendek(x.k), kunci: x.k, p: x.n < 3 ? null : x.kuasa, nilai: x.n < 3 ? '—' : Math.round(x.kuasa * 100) + '%', sub: x.n < 3 ? 'belum' : TK[tingkat(x)].toLowerCase() })), { pilih, kelas: 'rinci' })}</section>`; }).join('');
+    return `<section class="peta-blok"><header class="peta-blok-kepala"><div><h2>${NBP[b]}</h2><small>${a.length} keterampilan · ${rata == null ? 'belum ada data' : 'rata-rata ' + Math.round(rata * 100) + '%'}</small></div>${SUMBU}<span></span></header>
+      ${skala(a.map(x => ({ label: pendek(x.k), kunci: x.k, p: x.n < 3 ? null : x.kuasa, nilai: x.n < 3 ? 'belum' : Math.round(x.kuasa * 100) + '%', sub: x.n < 3 ? '' : TK[tingkat(x)].toLowerCase() })), { pilih, kelas: 'rinci' })}</section>`; }).join('');
   const isi = `<div class="kepala-hal naik"><div><p class="eyebrow">Peta kemampuan</p><h1 class="h1">Keterampilan yang sudah dan belum Anda kuasai</h1>
     <p class="m">Setiap baris satu keterampilan ITP. Titik bergeser ke kanan seiring penguasaan dari ujian dan latihan; aliran biru menghubungkan semuanya.</p></div>
     <dl class="ringkas-angka">${['kuat', 'tumbuh', 'lemah', 'kabut'].map(st => `<div><dt>${TK[st]}</dt><dd>${hitung(st)}</dd></div>`).join('')}</dl></div>
   <div class="peta-tata">
-    <section class="kartu peta-kanvas naik" style="--i:1"><div class="peta-skala-kepala"><span></span><span class="sk-sumbu"><i style="--p:0">0</i><i style="--p:.5">50</i><i style="--p:.7">70</i><i style="--p:1">100%</i></span><span></span></div><div id="pb">${blok(awal?.k)}</div>
+    <section class="kartu peta-kanvas naik" style="--i:1"><div id="pb">${blok(awal?.k)}</div>
       <p class="peta-alat">Garis tipis di 50% dan 70% memisahkan <i>perlu dikuatkan</i>, <i>berkembang</i>, dan <i>kuat</i>. Pilih satu baris untuk rincian.</p></section>
     <aside class="peta-sisi">
       <section class="kartu naik" style="--i:2" id="rinci"></section>
@@ -144,7 +145,7 @@ function hlmPeta(app, d, pilihAwal) {
     if (!x) { $('#rinci').innerHTML = kosong('peta', 'Belum ada keterampilan', 'Bank soal belum berisi soal yang siap.'); return; }
     const t = tingkat(x), saran = { kabut: 'Data masih sedikit. Kerjakan beberapa soal agar peta tidak menebak.', lemah: 'Mulai dari soal tingkat rendah, baca pembahasannya, lalu ulangi sesuai jadwal.', tumbuh: 'Hampir stabil. Ulangi soal jatuh tempo dan naikkan tingkat kesulitan.', kuat: 'Pertahankan dengan pengulangan berjarak; fokuskan waktu ke keterampilan lain.' }[t];
     $('#rinci').innerHTML = `<p class="eyebrow">${NBP[BAG(x.k)]}</p><h2 class="h2">${e(pendek(x.k))}</h2>
-      <div class="rinci-angka"><b>${x.n < 3 ? '—' : Math.round(x.kuasa * 100) + '%'}</b><span><span class="status-teks ${t}">${TK[t]}</span><small>${x.b} benar dari ${x.n} jawaban</small></span></div>
+      <div class="rinci-angka${x.n < 3 ? ' kosong-data' : ''}"><b>${x.n < 3 ? 'Belum ada data' : Math.round(x.kuasa * 100) + '%'}</b><span><span class="status-teks ${t}">${TK[t]}</span><small>${x.b} benar dari ${x.n} jawaban</small></span></div>
       ${trekMini(x.n < 3 ? null : x.kuasa)}
       <p class="m">${saran}</p><a class="btn utama penuh" href="#/latihan?k=${encodeURIComponent(x.k)}">Latih keterampilan ini</a>`;
     $('#rinci').classList.remove('segar'); void $('#rinci').offsetWidth; $('#rinci').classList.add('segar');
